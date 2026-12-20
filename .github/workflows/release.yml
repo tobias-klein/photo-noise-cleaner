@@ -18,7 +18,7 @@ jobs:
           ref: ${{ github.event.release.tag_name }}
           submodules: recursive
           persist-credentials: false
-      - name: Install Flatpak tooling
+      - name: Install release tooling
         run: |
           available_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 {print $4}')
           if [ "$available_kib" -lt 62914560 ]; then
@@ -26,7 +26,8 @@ jobs:
             exit 1
           fi
           sudo apt-get update
-          sudo apt-get install -y dbus-daemon flatpak flatpak-builder
+          sudo apt-get install -y dbus-daemon flatpak flatpak-builder gh
+          gh --version
           df -h "$RUNNER_TEMP"
       - name: Build and verify both bundles
         run: sh flatpak/with-ci-bus.sh sh flatpak/build.sh "$RUNNER_TEMP/photo-noise-flatpak"

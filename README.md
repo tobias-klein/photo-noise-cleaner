@@ -142,7 +142,8 @@ release workflow checks for 60 GiB of free space before
 building; configure the `FLATPAK_RELEASE_RUNNER` repository variable to the
 label of a Linux x86_64 GitHub Actions runner with sufficient disk space if
 the default hosted runner is too small. That runner must support Flatpak
-sandboxing and passwordless `sudo` for installing the build tools. A rerun
+sandboxing and passwordless `sudo` for installing Flatpak, D-Bus, and the
+GitHub CLI from its configured APT repositories. A rerun
 does not replace existing release assets; remove any assets from an incomplete
 run before retrying.
 
