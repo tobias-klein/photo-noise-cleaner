@@ -1,0 +1,4 @@
+[submodule "nind-denoise"]
+	path = nind-denoise
+	url = https://github.com/trougnouf/nind-denoise.git
+	branch = master
