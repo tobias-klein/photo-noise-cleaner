@@ -31,7 +31,6 @@ src/
   denoise_worker.py                   Persistent inference worker
 tests/test_denoise_gui.py             GUI and batch behavior tests
 requirements.txt                      Python dependencies for the application
-requirements-gui.txt                  GUI-only Python dependency
 ```
 
 The integration patch makes the upstream image-denoising command importable

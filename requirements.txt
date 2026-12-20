@@ -3,7 +3,7 @@ numpy
 opencv-python
 Pillow
 piqa
+PySide6-Essentials
 PyYAML
 torch
 torchvision
--r requirements-gui.txt
