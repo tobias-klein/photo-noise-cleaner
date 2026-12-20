@@ -118,7 +118,10 @@ developer's installed application or modify the `nind-denoise` checkout. It
 checks the pinned upstream archive against the Git submodule revision, applies
 the integration patch to the build copy, builds both bundles, and runs an
 offscreen end-to-end inference smoke test before and after installing the CUDA
-extension. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
+extension. The build disables Flatpak Builder's rofiles-fuse cache optimization
+so `/dev/fuse` is not required; this may use more disk space and time. Flatpak
+sandboxing must still work in the runner, including any container restrictions
+on namespaces and seccomp. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
 when building on a suitably configured NVIDIA machine. A published GitHub
 Release triggers the same build and uploads checksums plus split assets when
 necessary. The release workflow checks for 60 GiB of free space before

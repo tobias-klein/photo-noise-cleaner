@@ -28,7 +28,7 @@ export FLATPAK_USER_DIR="$work/flatpak-user"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user --noninteractive flathub "$sdk" "$platform"
 
-flatpak-builder --user --jobs="${FLATPAK_BUILD_JOBS:-4}" \
+flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" \
     --state-dir="$work/builder-state" --repo="$work/repo" \
     "$work/app-build" "$manifest"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
@@ -41,7 +41,7 @@ flatpak run --env=QT_QPA_PLATFORM=offscreen \
     --filesystem="$work/smoke" --command=python3 "$app" \
     /app/share/photo-noise-cleaner/smoke-test.py "$work/smoke" --require-cpu
 
-flatpak-builder --user --jobs="${FLATPAK_BUILD_JOBS:-4}" \
+flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" \
     --state-dir="$work/builder-state" --repo="$work/repo" \
     "$work/cuda-build" "$root/flatpak/$app.Cuda.json"
 flatpak build-bundle --runtime --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
