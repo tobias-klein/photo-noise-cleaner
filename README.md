@@ -121,11 +121,17 @@ offscreen end-to-end inference smoke test before and after installing the CUDA
 extension. The build disables Flatpak Builder's rofiles-fuse cache optimization
 so `/dev/fuse` is not required; this may use more disk space and time. Flatpak
 sandboxing must still work in the runner: bubblewrap must be able to create
-namespaces and mount `/proc`. The build checks this before downloading runtimes
-and sources. If it fails, enable unprivileged user namespaces and the required
-mount operations on the runner host, or configure `FLATPAK_RELEASE_RUNNER` to
-use a runner that supports Flatpak Builder sandboxing. Do not disable the build
-sandbox to work around this restriction. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
+user and network namespaces, configure loopback, and mount `/proc`. After
+installing the runtimes, the build checks this using a Flatpak build sandbox
+before downloading application sources. A `loopback: Failed
+RTM_NEWADDR: Operation not permitted` error indicates that the runner's
+container or host security policy prevented loopback setup in the network
+namespace. Configure the runner to permit Flatpak sandboxing, or set
+`FLATPAK_RELEASE_RUNNER` to a compatible runner. Do not disable sandboxing or
+grant broad privileges solely to bypass this check. On Ubuntu hosts with
+restricted unprivileged user namespaces, check the host's AppArmor policy for
+Flatpak; a privileged container can still be subject to that policy. Set
+`PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
 when building on a suitably configured NVIDIA machine. A published GitHub
 Release triggers the same build and uploads checksums plus split assets when
 necessary. The release workflow runs the build with a private D-Bus for both

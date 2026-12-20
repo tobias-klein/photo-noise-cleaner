@@ -14,18 +14,8 @@ sdk=org.freedesktop.Sdk//25.08
 platform=org.freedesktop.Platform//25.08
 manifest="$root/flatpak/$app.json"
 
-if [ -e "$work/app-build" ] || [ -e "$work/cuda-build" ]; then
+if [ -e "$work/app-build" ] || [ -e "$work/cuda-build" ] || [ -e "$work/sandbox-check" ]; then
     echo "Output directory already contains a build; choose an empty directory: $work" >&2
-    exit 1
-fi
-if ! command -v bwrap >/dev/null 2>&1; then
-    echo "Flatpak builds require bubblewrap (bwrap), but it was not found on PATH." >&2
-    exit 1
-fi
-if ! bwrap --unshare-all --ro-bind /usr /usr --dev /dev --proc /proc /usr/bin/true; then
-    echo "Flatpak builds require bubblewrap to create a sandbox and mount /proc." >&2
-    echo "Enable unprivileged user namespaces and mount operations on the runner host," >&2
-    echo "or select a runner that supports Flatpak Builder sandboxing." >&2
     exit 1
 fi
 commit=$(git -C "$root" rev-parse HEAD:nind-denoise)
@@ -37,6 +27,15 @@ fi
 export FLATPAK_USER_DIR="$work/flatpak-user"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user --noninteractive flathub "$sdk" "$platform"
+
+flatpak build-init "$work/sandbox-check" "$app.SandboxCheck" \
+    org.freedesktop.Sdk org.freedesktop.Platform 25.08
+if ! flatpak build --unshare=network "$work/sandbox-check" /usr/bin/true; then
+    echo "Flatpak builds require a working sandbox." >&2
+    echo "Ensure the runner permits user and network namespaces, loopback configuration," >&2
+    echo "and mounting /proc, or select a runner that supports Flatpak sandboxing." >&2
+    exit 1
+fi
 
 flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" \
     --state-dir="$work/builder-state" --repo="$work/repo" \

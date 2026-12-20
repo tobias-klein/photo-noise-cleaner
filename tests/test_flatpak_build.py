@@ -42,21 +42,25 @@ class FlatpakBuildTests(unittest.TestCase):
             commands = root / "bin"
             commands.mkdir()
             flatpak = commands / "flatpak"
-            flatpak.write_text("#!/bin/sh\nexit 0\n")
+            flatpak.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n")
             flatpak.chmod(0o755)
-            bwrap = commands / "bwrap"
-            bwrap.write_text("#!/bin/sh\nexit 0\n")
-            bwrap.chmod(0o755)
             builder = commands / "flatpak-builder"
             builder.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$BUILDER_LOG\"\n")
             builder.chmod(0o755)
             log = root / "builder.log"
-            env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}", BUILDER_LOG=str(log))
+            flatpak_log = root / "flatpak.log"
+            env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
+                       BUILDER_LOG=str(log), FLATPAK_LOG=str(flatpak_log))
             result = subprocess.run(
                 ["sh", str(ROOT / "flatpak/build.sh"), str(root / "output")],
                 text=True, capture_output=True, env=env,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+            flatpak_calls = flatpak_log.read_text().splitlines()
+            self.assertEqual([call.split()[0] for call in flatpak_calls[:4]],
+                             ["remote-add", "install", "build-init", "build"])
+            self.assertIn("--unshare=network", flatpak_calls[3].split())
+            self.assertIn("/usr/bin/true", flatpak_calls[3].split())
             calls = log.read_text().splitlines()
             self.assertEqual(len(calls), 2)
             for call in calls:
@@ -64,27 +68,44 @@ class FlatpakBuildTests(unittest.TestCase):
             self.assertIn("PhotoNoiseCleaner.json", calls[0])
             self.assertIn("PhotoNoiseCleaner.Cuda.json", calls[1])
 
-    def test_fails_before_installing_runtimes_when_runner_cannot_sandbox(self):
+    def test_fails_before_building_when_runner_cannot_sandbox(self):
+        for error in (
+            "bwrap: cannot mount proc",
+            "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted",
+        ):
+            with self.subTest(error=error):
+                self.check_sandbox_failure(error)
+
+    def check_sandbox_failure(self, error):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             commands = root / "bin"
             commands.mkdir()
             flatpak_log = root / "flatpak.log"
+            builder_log = root / "builder.log"
             flatpak = commands / "flatpak"
-            flatpak.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n")
+            flatpak.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n"
+                f"if [ \"$1\" = build ]; then printf '%s\\n' '{error}' >&2; exit 1; fi\n"
+            )
             flatpak.chmod(0o755)
-            bwrap = commands / "bwrap"
-            bwrap.write_text("#!/bin/sh\necho 'bwrap: cannot mount proc' >&2\nexit 1\n")
-            bwrap.chmod(0o755)
-            env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}", FLATPAK_LOG=str(flatpak_log))
+            builder = commands / "flatpak-builder"
+            builder.write_text("#!/bin/sh\necho called >> \"$BUILDER_LOG\"\n")
+            builder.chmod(0o755)
+            env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
+                       FLATPAK_LOG=str(flatpak_log), BUILDER_LOG=str(builder_log))
             result = subprocess.run(
                 ["sh", str(ROOT / "flatpak/build.sh"), str(root / "output")],
                 text=True, capture_output=True, env=env,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("bwrap: cannot mount proc", result.stderr)
-            self.assertIn("Enable unprivileged user namespaces", result.stderr)
-            self.assertFalse(flatpak_log.exists())
+            self.assertIn(error, result.stderr)
+            self.assertIn("network namespaces", result.stderr)
+            self.assertIn("loopback", result.stderr)
+            self.assertEqual([call.split()[0] for call in flatpak_log.read_text().splitlines()],
+                             ["remote-add", "install", "build-init", "build"])
+            self.assertFalse(builder_log.exists())
 
 
 if __name__ == "__main__":
