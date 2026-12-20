@@ -139,6 +139,21 @@ class DenoiseGuiTests(unittest.TestCase):
         self.assertEqual(args.input, "b.png")
         self.assertEqual(args.output, "b.tif")
         self.assertEqual(output.getvalue().count(denoise_gui.RESULT_PREFIX), 2)
+        self.assertIn(denoise_gui.DEVICE_PREFIX + "device", output.getvalue())
+
+    def test_worker_reports_actual_device(self):
+        class DeviceProcess(FakeProcess):
+            def output(self):
+                yield denoise_gui.DEVICE_PREFIX + "cuda:0\n"
+                yield from super().output()
+
+        events = []
+        with mock.patch.object(denoise_gui, "Popen", DeviceProcess):
+            denoise_gui.denoise(
+                self.source, denoise_gui.output_path(self.source), False,
+                lambda kind, value: events.append((kind, value)),
+            )
+        self.assertIn(("device", "Device: cuda:0"), events)
 
     def test_worker_error_does_not_prevent_later_images(self):
         class FailFirstProcess(FakeProcess):

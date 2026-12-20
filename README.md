@@ -47,6 +47,88 @@ committed to the upstream submodule.
 For GPU acceleration, see the [PyTorch installation instructions](https://pytorch.org/get-started/locally/)
 for a build appropriate for your system.
 
+## Flatpak on Linux
+
+The x86_64 Flatpak release contains the application, the model, ExifTool, and
+all application-specific dependencies. It runs on the CPU without the optional
+NVIDIA extension. Flatpak installs the shared Freedesktop runtime separately;
+internet access may be required for that runtime and its graphics drivers.
+The application does not download the model or Python packages at runtime.
+
+Download the CPU bundle, `SHA256SUMS`, and, if desired, the CUDA extension
+bundle from the same [GitHub Release](https://github.com/tobias-klein/photo_noise_cleaner/releases).
+Large bundles are provided as numbered `.flatpak.part000`, `.part001`, ...
+assets instead of a single file. Download every part for a bundle and, in the
+download directory, reassemble it in order:
+
+```bash
+cat PhotoNoiseCleaner-VERSION-CUDA-x86_64.flatpak.part??? > PhotoNoiseCleaner-VERSION-CUDA-x86_64.flatpak
+```
+
+Replace `VERSION` and `CUDA` as appropriate; repeat for the CPU bundle if it
+was split. Verify each downloaded part and each complete or reconstructed
+bundle against its corresponding line in `SHA256SUMS`. For example:
+
+```bash
+grep -F '  PhotoNoiseCleaner-VERSION-CPU-x86_64.flatpak' SHA256SUMS | sha256sum --check
+```
+
+The first install requires Flatpak and a Flathub remote:
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user --bundle PhotoNoiseCleaner-VERSION-CPU-x86_64.flatpak
+# Optional: install the extension from the same release into the same installation.
+flatpak install --user --bundle PhotoNoiseCleaner-VERSION-CUDA-x86_64.flatpak
+flatpak run io.github.tobias_klein.PhotoNoiseCleaner
+```
+
+The CUDA extension requires a compatible NVIDIA GPU, host driver, and matching
+Flatpak NVIDIA driver extension. Flatpak normally installs the matching driver
+from Flathub; `flatpak --gl-drivers` lists the active driver names. Without the
+optional extension or a usable NVIDIA driver/GPU, the CPU build is used.
+The status in the application identifies the device actually used. AMD and
+Intel GPU acceleration are not included.
+
+The app can read and write files in your home directory so the existing file
+picker, drag-and-drop, adjacent output, and overwrite mode work. It also
+requires GPU device access for optional NVIDIA acceleration. Flatpak bundles
+do not provide automatic repository updates: download and install matching
+CPU and CUDA bundles from a newer release to update, using `--or-update` with
+`flatpak install` if already installed. Remove them with:
+
+```bash
+flatpak uninstall --user io.github.tobias_klein.PhotoNoiseCleaner.Cuda//1
+flatpak uninstall --user io.github.tobias_klein.PhotoNoiseCleaner
+```
+
+### Build Flatpak bundles
+
+Install `flatpak`, `flatpak-builder`, Git, and the Flatpak Builder host
+dependencies, then run:
+
+```bash
+sh flatpak/build.sh /path/to/empty-build-directory
+```
+
+The build downloads the pinned runtime and sources and needs at least 60 GiB
+of free disk space for the CUDA dependencies, build cache, and bundles. It
+uses a separate Flatpak user installation inside the build directory and does not change the
+developer's installed application or modify the `nind-denoise` checkout. It
+checks the pinned upstream archive against the Git submodule revision, applies
+the integration patch to the build copy, builds both bundles, and runs an
+offscreen end-to-end inference smoke test before and after installing the CUDA
+extension. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
+when building on a suitably configured NVIDIA machine. A published GitHub
+Release triggers the same build and uploads checksums plus split assets when
+necessary. The release workflow checks for 60 GiB of free space before
+building; configure the `FLATPAK_RELEASE_RUNNER` repository variable to the
+label of a Linux x86_64 GitHub Actions runner with sufficient disk space if
+the default hosted runner is too small. That runner must support Flatpak
+sandboxing and passwordless `sudo` for installing the build tools. A rerun
+does not replace existing release assets; remove any assets from an incomplete
+run before retrying.
+
 ## Set up and run
 
 Clone this repository with its submodule, or initialize the submodule in an

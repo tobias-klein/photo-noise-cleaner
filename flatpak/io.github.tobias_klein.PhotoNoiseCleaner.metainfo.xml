@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.tobias_klein.PhotoNoiseCleaner</id>
+  <name>Photo Noise Cleaner</name>
+  <summary>Remove noise from JPEG photos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>Clean noisy JPEG photos using a neural network and preserve image metadata.</p>
+    <p>Process multiple photos in a batch on your computer without uploading them.</p>
+  </description>
+  <launchable type="desktop-id">io.github.tobias_klein.PhotoNoiseCleaner.desktop</launchable>
+  <url type="homepage">https://github.com/tobias-klein/photo_noise_cleaner</url>
+  <developer id="io.github.tobias_klein"><name>Tobias Klein</name></developer>
+  <content_rating type="oars-1.1"/>
+</component>

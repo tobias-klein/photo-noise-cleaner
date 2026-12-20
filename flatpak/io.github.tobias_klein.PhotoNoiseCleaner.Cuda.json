@@ -1,0 +1,17 @@
+{
+  "id": "io.github.tobias_klein.PhotoNoiseCleaner.Cuda",
+  "branch": "1",
+  "runtime": "io.github.tobias_klein.PhotoNoiseCleaner",
+  "runtime-version": "stable",
+  "sdk": "org.freedesktop.Sdk//25.08",
+  "appstream-compose": false,
+  "build-extension": true,
+  "separate-locales": false,
+  "build-options": {
+    "prefix": "/app/cuda",
+    "no-debuginfo": true
+  },
+  "modules": [
+    "python-cuda.json"
+  ]
+}

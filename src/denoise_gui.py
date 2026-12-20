@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QPushButton, QVBoxLayout, QWidget,
 )
 
+from flatpak_runtime import configure_worker_environment
+
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -42,6 +44,7 @@ MODEL = (
 )
 TILE_PROGRESS = re.compile(r"^(\d+)/(\d+)$")
 RESULT_PREFIX = "NIND_WORKER_RESULT "
+DEVICE_PREFIX = "NIND_WORKER_DEVICE "
 
 
 class DenoisingCancelled(Exception):
@@ -84,6 +87,7 @@ class DenoiseWorker:
     def __init__(self, cancellation):
         self.cancellation = cancellation
         self.process = None
+        self.device_note = None
 
     def __enter__(self):
         return self
@@ -115,6 +119,7 @@ class DenoiseWorker:
             if env.get("PYTHONPATH"):
                 python_paths.append(Path(env["PYTHONPATH"]))
             env["PYTHONPATH"] = os.pathsep.join(map(str, python_paths))
+            self.device_note = configure_worker_environment(env)
             self.process = Popen(
                 command, cwd=NIND_DENOISE_ROOT / "src/nind_denoise", env=env, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -134,6 +139,10 @@ class DenoiseWorker:
         lines = []
         for line in process.stdout:
             line = line.rstrip()
+            if line.startswith(DEVICE_PREFIX):
+                device = line[len(DEVICE_PREFIX):]
+                report("device", self.device_note if device == "cpu" and self.device_note else f"Device: {device}")
+                continue
             if line.startswith(RESULT_PREFIX):
                 result = json.loads(line[len(RESULT_PREFIX):])
                 if result["error"]:
@@ -486,7 +495,7 @@ class DenoiseApp(QWidget):
         self.status = QLabel("Select images to begin.")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.device = QLabel("Device: CUDA GPU 0 (CPU fallback)")
+        self.device = QLabel("Device: determined when denoising starts")
         self.device.setWordWrap(True)
         layout.addWidget(self.device)
         self.timer = QTimer(self)
@@ -604,7 +613,7 @@ class DenoiseApp(QWidget):
         self.clear_button.setEnabled(False)
         self.postfix.setEnabled(False)
         self.overwrite_originals.setEnabled(False)
-        self.device.setText("Device: CUDA GPU 0 (CPU fallback)")
+        self.device.setText("Device: detecting...")
 
         def work():
             try:

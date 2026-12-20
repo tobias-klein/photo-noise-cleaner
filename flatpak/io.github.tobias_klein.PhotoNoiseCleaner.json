@@ -1,0 +1,116 @@
+{
+  "id": "io.github.tobias_klein.PhotoNoiseCleaner",
+  "branch": "stable",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "sdk": "org.freedesktop.Sdk",
+  "appstream-compose": false,
+  "command": "photo-noise-cleaner",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--device=all",
+    "--filesystem=home"
+  ],
+  "add-extensions": {
+    "io.github.tobias_klein.PhotoNoiseCleaner.Cuda": {
+      "version": "1",
+      "directory": "cuda",
+      "no-autodownload": true,
+      "autodelete": true
+    }
+  },
+  "cleanup-commands": [
+    "mkdir -p /app/cuda"
+  ],
+  "modules": [
+    {
+      "name": "perl",
+      "buildsystem": "simple",
+      "build-commands": [
+        "sh Configure -des -Dprefix=/app -Duseshrplib",
+        "make -j${FLATPAK_BUILDER_N_JOBS}",
+        "make install",
+        "chmod -R u+w /app/lib/perl5"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://www.cpan.org/src/5.0/perl-5.40.2.tar.xz",
+          "sha256": "0551c717458e703ef7972307ab19385edfa231198d88998df74e12226abf563b"
+        }
+      ]
+    },
+    {
+      "name": "exiftool",
+      "buildsystem": "simple",
+      "build-commands": [
+        "/app/bin/perl Makefile.PL PREFIX=/app",
+        "make",
+        "make install"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://cpan.metacpan.org/authors/id/E/EX/EXIFTOOL/Image-ExifTool-13.68.tar.gz",
+          "sha256": "5924f8d1c12f1ac2327eaa0fc59516506d3ae14fdaf5e691b025a0946c2453ef"
+        }
+      ]
+    },
+    "python-cpu.json",
+    {
+      "name": "photo-noise-cleaner",
+      "buildsystem": "simple",
+      "build-commands": [
+        "patch -d nind-denoise -p1 -o /tmp/denoise-image-patched.py < denoise-image-gui-api.patch && cp /tmp/denoise-image-patched.py nind-denoise/src/nind_denoise/denoise_image.py",
+        "mkdir -p /app/share/photo-noise-cleaner",
+        "cp -a src nind-denoise /app/share/photo-noise-cleaner/",
+        "install -Dm644 smoke-test.py /app/share/photo-noise-cleaner/smoke-test.py",
+        "install -Dm755 photo-noise-cleaner /app/bin/photo-noise-cleaner",
+        "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.desktop /app/share/applications/io.github.tobias_klein.PhotoNoiseCleaner.desktop",
+        "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.svg /app/share/icons/hicolor/scalable/apps/io.github.tobias_klein.PhotoNoiseCleaner.svg",
+        "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.metainfo.xml /app/share/metainfo/io.github.tobias_klein.PhotoNoiseCleaner.metainfo.xml"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../src",
+          "dest": "src",
+          "skip": ["__pycache__", "*.pyc"]
+        },
+        {
+          "type": "archive",
+          "url": "https://codeload.github.com/trougnouf/nind-denoise/tar.gz/272428e60ef8a0a281135db0c39a4a04af802e6b",
+          "sha256": "87c14fd37514baffbb2d318d3d1e47ae95eb8cb2a3270d877dea8bfd3ef9cebf",
+          "archive-type": "tar-gzip",
+          "dest": "nind-denoise"
+        },
+        {
+          "type": "file",
+          "path": "../patches/denoise-image-gui-api.patch"
+        },
+        {
+          "type": "file",
+          "path": "photo-noise-cleaner"
+        },
+        {
+          "type": "file",
+          "path": "smoke-test.py"
+        },
+        {
+          "type": "file",
+          "path": "io.github.tobias_klein.PhotoNoiseCleaner.desktop"
+        },
+        {
+          "type": "file",
+          "path": "io.github.tobias_klein.PhotoNoiseCleaner.svg"
+        },
+        {
+          "type": "file",
+          "path": "io.github.tobias_klein.PhotoNoiseCleaner.metainfo.xml"
+        }
+      ]
+    }
+  ]
+}

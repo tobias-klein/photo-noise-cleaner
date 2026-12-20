@@ -1,0 +1,41 @@
+name: Release Flatpak
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  flatpak:
+    runs-on: ${{ vars.FLATPAK_RELEASE_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 360
+    steps:
+      - name: Check out release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Flatpak tooling
+        run: |
+          available_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 {print $4}')
+          if [ "$available_kib" -lt 62914560 ]; then
+            echo "::error::Flatpak release builds require at least 60 GiB free. Configure the FLATPAK_RELEASE_RUNNER repository variable for a Linux x86_64 runner with sufficient disk space."
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          df -h "$RUNNER_TEMP"
+      - name: Build and verify both bundles
+        run: sh flatpak/build.sh "$RUNNER_TEMP/photo-noise-flatpak"
+      - name: Prepare release assets
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: sh flatpak/prepare-release.sh "$RELEASE_TAG" "$RUNNER_TEMP/photo-noise-flatpak" "$RUNNER_TEMP/photo-noise-assets"
+      - name: Attach bundles and checksums to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/photo-noise-assets/*

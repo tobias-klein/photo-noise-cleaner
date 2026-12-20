@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Photo Noise Cleaner
+Comment=Remove noise from JPEG photos
+Exec=photo-noise-cleaner
+Icon=io.github.tobias_klein.PhotoNoiseCleaner
+Terminal=false
+Categories=Graphics;Photography;
+StartupNotify=true
