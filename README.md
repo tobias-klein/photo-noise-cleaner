@@ -120,11 +120,19 @@ the integration patch to the build copy, builds both bundles, and runs an
 offscreen end-to-end inference smoke test before and after installing the CUDA
 extension. The build disables Flatpak Builder's rofiles-fuse cache optimization
 so `/dev/fuse` is not required; this may use more disk space and time. Flatpak
-sandboxing must still work in the runner, including any container restrictions
-on namespaces and seccomp. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
+sandboxing must still work in the runner: bubblewrap must be able to create
+namespaces and mount `/proc`. The build checks this before downloading runtimes
+and sources. If it fails, enable unprivileged user namespaces and the required
+mount operations on the runner host, or configure `FLATPAK_RELEASE_RUNNER` to
+use a runner that supports Flatpak Builder sandboxing. Do not disable the build
+sandbox to work around this restriction. Set `PHOTO_NOISE_REQUIRE_CUDA=1` to require actual GPU inference
 when building on a suitably configured NVIDIA machine. A published GitHub
 Release triggers the same build and uploads checksums plus split assets when
-necessary. The release workflow checks for 60 GiB of free space before
+necessary. The release workflow runs the build with a private D-Bus for both
+session and system bus connections so app installation works in headless
+containers without a system bus. This CI-only bus does not enforce the host's
+parental controls; normal local builds use the host's buses and policies. The
+release workflow checks for 60 GiB of free space before
 building; configure the `FLATPAK_RELEASE_RUNNER` repository variable to the
 label of a Linux x86_64 GitHub Actions runner with sufficient disk space if
 the default hosted runner is too small. That runner must support Flatpak

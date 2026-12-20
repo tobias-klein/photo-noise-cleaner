@@ -26,10 +26,10 @@ jobs:
             exit 1
           fi
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y dbus-daemon flatpak flatpak-builder
           df -h "$RUNNER_TEMP"
       - name: Build and verify both bundles
-        run: sh flatpak/build.sh "$RUNNER_TEMP/photo-noise-flatpak"
+        run: sh flatpak/with-ci-bus.sh sh flatpak/build.sh "$RUNNER_TEMP/photo-noise-flatpak"
       - name: Prepare release assets
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
