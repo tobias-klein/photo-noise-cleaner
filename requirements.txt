@@ -1,0 +1,9 @@
+ConfigArgParse>=1.3
+numpy
+opencv-python
+Pillow
+piqa
+PyYAML
+torch
+torchvision
+-r requirements-gui.txt

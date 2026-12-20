@@ -30,6 +30,7 @@ src/
   denoise_gui.py                      Desktop interface and batch orchestration
   denoise_worker.py                   Persistent inference worker
 tests/test_denoise_gui.py             GUI and batch behavior tests
+requirements.txt                      Python dependencies for the application
 requirements-gui.txt                  GUI-only Python dependency
 ```
 
@@ -39,18 +40,13 @@ committed to the upstream submodule.
 
 ## Requirements
 
-- Python dependencies for `nind-denoise` in the same environment: PyTorch,
-  torchvision, OpenCV, ConfigArgParse, PyYAML, and PiQA. See the upstream
-  [README](nind-denoise/README.md) for its dependency details.
-- `PySide6-Essentials` for the GUI.
+- Python and pip, with the dependencies in `requirements.txt`. These include
+  the dependencies listed in the upstream [README](nind-denoise/README.md)
+  and the GUI's dependencies.
 - ExifTool (`exiftool`) installed separately and available on `PATH`.
 
-The intended local environment is the existing pipx environment named
-`torch`. Install the GUI dependency there if it is not already present:
-
-```bash
-pipx inject torch PySide6-Essentials
-```
+For GPU acceleration, see the [PyTorch installation instructions](https://pytorch.org/get-started/locally/)
+for a build appropriate for your system.
 
 ## Set up and run
 
@@ -63,6 +59,17 @@ git clone --recurse-submodules <photo-noise-cleaner-repository-url>
 git submodule update --init --recursive
 ```
 
+Create a virtual environment and install the Python dependencies:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Alternatively, install the requirements into an existing Python environment,
+such as the `torch` pipx environment, using its Python executable.
+
 Apply the GUI integration patch once after initializing the submodule:
 
 ```bash
@@ -74,10 +81,10 @@ file tracked in this repository; do not commit the modified denoiser file to
 the upstream submodule. If you update the submodule revision, verify that this
 patch still applies.
 
-Run the GUI using the `torch` pipx environment:
+Run the GUI from the activated environment:
 
 ```bash
-~/.local/share/pipx/venvs/torch/bin/python src/denoise_gui.py
+python src/denoise_gui.py
 ```
 
 The default output postfix is `_`, so `photo.jpg` becomes `photo_.jpg`.
@@ -96,7 +103,7 @@ that verify metadata copying:
 
 ```bash
 QT_QPA_PLATFORM=offscreen \
-  ~/.local/share/pipx/venvs/torch/bin/python -m unittest discover -s tests
+  python -m unittest discover -s tests
 ```
 
 ## License
