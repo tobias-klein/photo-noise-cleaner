@@ -441,7 +441,7 @@ class DropLabel(QLabel):
 class DenoiseApp(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("NIND image denoiser")
+        self.setWindowTitle("Photo Noise Cleaner")
         self.setMinimumSize(480, 450)
         self.resize(520, 500)
         self.events = queue.Queue()
