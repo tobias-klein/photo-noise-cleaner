@@ -7,6 +7,10 @@ the `nind-denoise/` Git submodule. This repository contains the GUI, its
 worker, GUI-specific integration, and tests; it does not fork the upstream
 denoising code.
 
+## Screenshot
+
+![Photo Noise Cleaner GUI](gui-screenshot.png)
+
 ## What it does
 
 - Accepts multiple JPEGs by drag-and-drop or file selection.
