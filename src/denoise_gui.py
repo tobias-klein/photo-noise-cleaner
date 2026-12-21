@@ -553,16 +553,26 @@ class DenoiseApp(QWidget):
         self.device.setWordWrap(True)
         layout.addWidget(self.device)
         try:
-            is_release = cuda_installer.release_tag() is not None
+            release_tag = cuda_installer.release_tag()
         except (OSError, ValueError):
             logging.exception("Invalid CUDA release configuration")
-            is_release = False
+            release_tag = None
+        is_release = release_tag is not None
         if is_release:
             self.cuda_button = QPushButton("NVIDIA extension...")
             self.cuda_button.clicked.connect(self.check_cuda_manually)
             layout.addWidget(self.cuda_button)
             if self.settings.value("cuda/automatic_offer", True, type=bool):
                 QTimer.singleShot(0, self.check_cuda_automatically)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        self.version_label = QLabel(f"Version: {release_tag or 'development build'}")
+        self.version_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.version_label.setStyleSheet("color: palette(mid); font-size: 11px;")
+        self.version = self.version_label
+        footer.addWidget(self.version_label)
+        layout.addLayout(footer)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
