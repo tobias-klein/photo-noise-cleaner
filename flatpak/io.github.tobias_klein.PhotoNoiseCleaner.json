@@ -72,6 +72,7 @@
         "install -Dm755 photo-noise-cleaner /app/bin/photo-noise-cleaner",
         "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.desktop /app/share/applications/io.github.tobias_klein.PhotoNoiseCleaner.desktop",
         "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.svg /app/share/icons/hicolor/scalable/apps/io.github.tobias_klein.PhotoNoiseCleaner.svg",
+        "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.svg /app/share/photo-noise-cleaner/io.github.tobias_klein.PhotoNoiseCleaner.svg",
         "install -Dm644 io.github.tobias_klein.PhotoNoiseCleaner.metainfo.xml /app/share/metainfo/io.github.tobias_klein.PhotoNoiseCleaner.metainfo.xml"
       ],
       "sources": [

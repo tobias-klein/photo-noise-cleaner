@@ -614,6 +614,13 @@ class DenoiseGuiTests(unittest.TestCase):
         self.assertFalse(window.start_button.isEnabled())
         self.assertIsNotNone(app)
 
+    def test_window_has_application_icon(self):
+        app = QApplication.instance() or QApplication([])
+        window = denoise_gui.DenoiseApp()
+        self.addCleanup(window.close)
+        self.assertFalse(window.windowIcon().isNull())
+        self.assertFalse(app.windowIcon().isNull())
+
     def test_initial_focus_is_on_browse_and_postfix_remains_editable(self):
         app = QApplication.instance() or QApplication([])
         window = denoise_gui.DenoiseApp()

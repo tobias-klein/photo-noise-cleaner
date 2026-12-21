@@ -20,6 +20,7 @@ import threading
 import numpy as np
 from PIL import Image, ImageOps
 from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar,
     QProgressDialog, QPushButton, QVBoxLayout, QWidget,
@@ -48,6 +49,25 @@ RESULT_PREFIX = "NIND_WORKER_RESULT "
 DEVICE_PREFIX = "NIND_WORKER_DEVICE "
 NOTE_PREFIX = "NIND_WORKER_NOTE "
 SETTINGS_NO_ERROR = QSettings.Status.NoError
+APP_ID = "io.github.tobias_klein.PhotoNoiseCleaner"
+
+
+def application_icon():
+    icon = QIcon.fromTheme(APP_ID)
+    if not icon.isNull():
+        return icon
+    candidates = (
+        REPO_ROOT / "flatpak" / f"{APP_ID}.svg",
+        REPO_ROOT / f"{APP_ID}.svg",
+        Path(f"/app/share/icons/hicolor/scalable/apps/{APP_ID}.svg"),
+        Path(f"/usr/share/icons/hicolor/scalable/apps/{APP_ID}.svg"),
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            icon = QIcon(str(candidate))
+            if not icon.isNull():
+                return icon
+    return icon
 
 
 class DenoisingCancelled(Exception):
@@ -475,6 +495,11 @@ class DenoiseApp(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Photo Noise Cleaner")
+        icon = application_icon()
+        self.setWindowIcon(icon)
+        app = QApplication.instance()
+        if app is not None:
+            app.setWindowIcon(icon)
         self.setMinimumSize(480, 450)
         self.resize(520, 500)
         self.events = queue.Queue()
@@ -841,6 +866,9 @@ class DenoiseApp(QWidget):
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName("Photo Noise Cleaner")
+    app.setDesktopFileName(APP_ID)
+    app.setWindowIcon(application_icon())
     window = DenoiseApp()
     previous_handler = signal.signal(signal.SIGINT, lambda signum, frame: setattr(window, "interrupted", True))
     window.show()
