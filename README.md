@@ -147,6 +147,14 @@ GitHub CLI from its configured APT repositories. A rerun
 does not replace existing release assets; remove any assets from an incomplete
 run before retrying.
 
+## Docker build environment
+
+For a Docker-based GitHub Actions self-hosted runner, use the
+[docker build environment instructions](docker_build_env/howto_create_docker_build_env.md).
+The [Dockerfile](docker_build_env/Dockerfile) defines the runner image and
+[entrypoint.sh](docker_build_env/entrypoint.sh) handles runner registration and
+startup.
+
 ## Set up and run
 
 Clone this repository with its submodule, or initialize the submodule in an
