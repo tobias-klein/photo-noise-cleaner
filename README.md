@@ -220,9 +220,6 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Alternatively, install the requirements into an existing Python environment,
-such as the `torch` pipx environment, using its Python executable.
-
 Apply the GUI integration patch once after initializing the submodule:
 
 ```bash
