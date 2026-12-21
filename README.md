@@ -1,7 +1,11 @@
 # Photo Noise Cleaner
 
-Photo Noise Cleaner is a Python desktop GUI for batch-denoising JPEG photos.
-The denoising implementation and models come from the upstream
+High ISO settings make it possible to photograph in low light, but they also
+introduce visible grain and color noise. Commercial photo editors that remove
+this noise can be expensive and are often not available for Linux.
+
+Photo Noise Cleaner is a free, open-source Python desktop GUI for batch-denoising
+JPEG photos on Linux. The denoising implementation and models come from the upstream
 [nind-denoise](https://github.com/trougnouf/nind-denoise) project, included as
 the `nind-denoise/` Git submodule. This repository contains the GUI, its
 worker, GUI-specific integration, and tests; it does not fork the upstream
