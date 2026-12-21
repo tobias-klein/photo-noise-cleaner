@@ -15,8 +15,8 @@ denoising code.
 
 - Accepts multiple JPEGs by drag-and-drop or file selection.
 - Loads the model once per batch and processes images sequentially.
-- Writes denoised JPEGs with a configurable filename postfix, or can replace
-  the originals after confirmation.
+- Writes denoised JPEGs at quality 94 with a configurable filename postfix, or
+  can replace the originals after confirmation.
 - Preserves image metadata and ICC profiles, including captions, and handles
   EXIF/XMP orientation.
 - Continues after per-image failures and reports them when the batch ends.

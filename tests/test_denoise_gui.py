@@ -95,7 +95,7 @@ class DenoiseGuiTests(unittest.TestCase):
             self.assertEqual(image.size, (30, 20))
             actual_quantization = image.quantization
         sample = io.BytesIO()
-        Image.new("RGB", (30, 20), "blue").save(sample, "JPEG", quality=90)
+        Image.new("RGB", (30, 20), "blue").save(sample, "JPEG", quality=94)
         sample.seek(0)
         with Image.open(sample) as expected:
             self.assertEqual(actual_quantization, expected.quantization)

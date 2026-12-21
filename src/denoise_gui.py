@@ -298,7 +298,7 @@ def save_job(job, cancellation):
             if image.width < job.size[0] or image.height < job.size[1]:
                 raise RuntimeError("Denoised image is smaller than the input.")
             image = image.crop((0, 0, *job.size)).convert("RGB")
-            options = {"quality": 90}
+            options = {"quality": 94}
             if job.icc_profile:
                 options["icc_profile"] = job.icc_profile
             image.save(output_jpg, format="JPEG", **options)
