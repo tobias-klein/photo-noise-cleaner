@@ -11,6 +11,19 @@ denoising code.
 
 ![Photo Noise Cleaner GUI](gui-screenshot.png)
 
+## Before and after
+
+<table>
+<tr>
+<td align="center"><strong>With noise</strong></td>
+<td align="center"><strong>Denoised</strong></td>
+</tr>
+<tr>
+<td><img src="sample_photos/new_york_example_with_noise.jpg" alt="New York photo with noise" width="100%"></td>
+<td><img src="sample_photos/new_york_example_denoised.jpg" alt="New York photo denoised by Photo Noise Cleaner" width="100%"></td>
+</tr>
+</table>
+
 ## What it does
 
 - Accepts multiple JPEGs by drag-and-drop or file selection.
