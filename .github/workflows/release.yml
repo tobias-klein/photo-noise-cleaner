@@ -30,6 +30,8 @@ jobs:
           gh --version
           df -h "$RUNNER_TEMP"
       - name: Build and verify both bundles
+        env:
+          PHOTO_NOISE_RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: sh flatpak/with-ci-bus.sh sh flatpak/build.sh "$RUNNER_TEMP/photo-noise-flatpak"
       - name: Prepare release assets
         env:

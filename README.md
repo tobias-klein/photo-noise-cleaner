@@ -66,9 +66,34 @@ The x86_64 Flatpak release contains the application, the model, ExifTool, and
 all application-specific dependencies. It runs on the CPU without the optional
 NVIDIA extension. Flatpak installs the shared Freedesktop runtime separately;
 internet access may be required for that runtime and its graphics drivers.
-The application does not download the model or Python packages at runtime.
+The application does not download the model at runtime.
 
-Download the CPU bundle, `SHA256SUMS`, and, if desired, the CUDA extension
+On a compatible NVIDIA system, a published Flatpak release can offer to
+download and install its matching optional CUDA extension after startup. The
+offer appears only if the extension is missing and the matching GitHub Release
+contains the required download. Accepting it downloads several GiB, verifies
+the release checksums, and installs the extension into the same Flatpak
+installation. Allow additional disk space for the downloaded bundle and the
+installed extension. System installations may require a graphical
+administrator authentication agent. A progress window reports the download
+and any errors.
+
+An in-progress batch continues on its current device; the next batch can use
+the installed extension without restarting the application. CUDA still
+requires a compatible GPU and driver. Declining the offer disables automatic
+offers until you select **NVIDIA extension...** in the application, which also
+retries a failed or unavailable check. Offline checks are logged and do not
+interrupt startup. Local source runs and ordinary local Flatpak builds do not
+perform this release check.
+
+The Flatpak requires network access to check GitHub and download the optional
+extension. It also has permission to run host commands to install the bundle
+and launch a new sandboxed inference worker. **This host-command permission
+provides broad access to the host and weakens Flatpak sandbox isolation.**
+The checksums are downloaded from the same GitHub Release as the bundles, so
+they detect transfer corruption but are not an independent publisher signature.
+
+To install manually, download the CPU bundle, `SHA256SUMS`, and, if desired, the CUDA extension
 bundle from the same [GitHub Release](https://github.com/tobias-klein/photo_noise_cleaner/releases).
 Large bundles are provided as numbered `.flatpak.part000`, `.part001`, ...
 assets instead of a single file. Download every part for a bundle and, in the
@@ -117,8 +142,9 @@ flatpak uninstall --user io.github.tobias_klein.PhotoNoiseCleaner
 
 ### Build Flatpak bundles
 
-Install `flatpak`, `flatpak-builder`, Git, and the Flatpak Builder host
-dependencies, then run:
+Install `flatpak`, `flatpak-builder`, Git, the D-Bus command-line tools
+(`dbus-run-session` and `dbus-update-activation-environment`), and the Flatpak
+Builder host dependencies, then run:
 
 ```bash
 sh flatpak/build.sh /path/to/empty-build-directory
@@ -129,10 +155,12 @@ of free disk space for the CUDA dependencies, build cache, and bundles. It
 uses a separate Flatpak user installation inside the build directory and does not change the
 developer's installed application or modify the `nind-denoise` checkout. It
 checks the pinned upstream archive against the Git submodule revision, applies
-the integration patch to the build copy, builds both bundles, and runs an
-offscreen end-to-end inference smoke test before and after installing the CUDA
-extension. The build disables Flatpak Builder's rofiles-fuse cache optimization
-so `/dev/fuse` is not required; this may use more disk space and time. Flatpak
+the integration patch to the build copy, builds both bundles, and runs
+offscreen inference smoke tests before and after installing the CUDA
+extension. It also checks that a running GUI process can start a fresh worker
+with the extension installed after startup. The build disables Flatpak
+Builder's rofiles-fuse cache optimization so `/dev/fuse` is not required;
+this may use more disk space and time. Flatpak
 sandboxing must still work in the runner: bubblewrap must be able to create
 user and network namespaces, configure loopback, and mount `/proc`. After
 installing the runtimes, the build checks this using a Flatpak build sandbox

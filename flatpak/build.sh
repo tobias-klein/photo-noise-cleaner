@@ -13,6 +13,12 @@ app=io.github.tobias_klein.PhotoNoiseCleaner
 sdk=org.freedesktop.Sdk//25.08
 platform=org.freedesktop.Platform//25.08
 manifest="$root/flatpak/$app.json"
+release_tag=${PHOTO_NOISE_RELEASE_TAG:-}
+if [ -n "$release_tag" ]; then
+    case "$release_tag" in
+        [!A-Za-z0-9]*|*[!A-Za-z0-9._-]*) echo "Invalid release version: $release_tag" >&2; exit 2 ;;
+    esac
+fi
 
 if [ -e "$work/app-build" ] || [ -e "$work/cuda-build" ] || [ -e "$work/sandbox-check" ]; then
     echo "Output directory already contains a build; choose an empty directory: $work" >&2
@@ -40,6 +46,10 @@ fi
 flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" \
     --state-dir="$work/builder-state" --repo="$work/repo" \
     "$work/app-build" "$manifest"
+if [ -n "$release_tag" ]; then
+    printf '%s\n' "$release_tag" > "$work/app-build/files/share/photo-noise-cleaner/release-tag"
+    flatpak build-export "$work/repo" "$work/app-build" stable
+fi
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$work/repo" "$work/$app.flatpak" "$app" stable
 flatpak install --user --noninteractive --no-deps --no-related --bundle "$work/$app.flatpak"
@@ -55,7 +65,7 @@ flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" 
     "$work/cuda-build" "$root/flatpak/$app.Cuda.json"
 flatpak build-bundle --runtime --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$work/repo" "$work/$app.Cuda.flatpak" "$app.Cuda" 1
-flatpak install --user --noninteractive --no-deps --no-related --bundle "$work/$app.Cuda.flatpak"
+dbus-run-session -- sh "$root/flatpak/transition-smoke.sh" "$work" "$app"
 
 flatpak run --command=sh "$app" -c 'test -f /app/cuda/abi-1 && test -d /app/cuda/python'
 flatpak run --env=PYTHONPATH=/app/cuda/python:/app/lib/python3.13/site-packages \

@@ -8,8 +8,10 @@
   "command": "photo-noise-cleaner",
   "finish-args": [
     "--share=ipc",
+    "--share=network",
     "--socket=wayland",
     "--socket=fallback-x11",
+    "--talk-name=org.freedesktop.Flatpak",
     "--device=all",
     "--filesystem=home"
   ],

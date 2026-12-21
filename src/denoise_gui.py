@@ -19,12 +19,13 @@ import threading
 
 import numpy as np
 from PIL import Image, ImageOps
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar,
-    QPushButton, QVBoxLayout, QWidget,
+    QProgressDialog, QPushButton, QVBoxLayout, QWidget,
 )
 
+import cuda_installer
 from flatpak_runtime import configure_worker_environment
 
 
@@ -45,6 +46,8 @@ MODEL = (
 TILE_PROGRESS = re.compile(r"^(\d+)/(\d+)$")
 RESULT_PREFIX = "NIND_WORKER_RESULT "
 DEVICE_PREFIX = "NIND_WORKER_DEVICE "
+NOTE_PREFIX = "NIND_WORKER_NOTE "
+SETTINGS_NO_ERROR = QSettings.Status.NoError
 
 
 class DenoisingCancelled(Exception):
@@ -84,8 +87,9 @@ class Cancellation:
 
 
 class DenoiseWorker:
-    def __init__(self, cancellation):
+    def __init__(self, cancellation, target=None):
         self.cancellation = cancellation
+        self.target = target
         self.process = None
         self.device_note = None
 
@@ -119,7 +123,24 @@ class DenoiseWorker:
             if env.get("PYTHONPATH"):
                 python_paths.append(Path(env["PYTHONPATH"]))
             env["PYTHONPATH"] = os.pathsep.join(map(str, python_paths))
-            self.device_note = configure_worker_environment(env)
+            if self.target is None:
+                self.device_note = configure_worker_environment(env)
+            else:
+                target = self.target
+                env["PYTHONPATH"] = os.pathsep.join((str(SCRIPT_DIR), env["PYTHONPATH"]))
+                command = [
+                    "flatpak-spawn", "--host", "--watch-bus", "--directory=/", "flatpak", "run", target.option,
+                    f"--arch={target.arch}", f"--commit={target.commit}",
+                    f"--cwd={NIND_DENOISE_ROOT / 'src/nind_denoise'}",
+                    *cuda_installer.worker_permissions(),
+                    f"--env=PYTHONPATH={env['PYTHONPATH']}",
+                    "--env=TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1",
+                    *([f"--env=CUDA_VISIBLE_DEVICES={env['CUDA_VISIBLE_DEVICES']}"]
+                      if "CUDA_VISIBLE_DEVICES" in env else []),
+                    "--command=python3",
+                    f"{cuda_installer.FLATPAK_ID}/{target.arch}/{target.branch}",
+                    str(SCRIPT_DIR / "denoise_worker_launcher.py"), *command[2:],
+                ]
             self.process = Popen(
                 command, cwd=NIND_DENOISE_ROOT / "src/nind_denoise", env=env, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -139,6 +160,9 @@ class DenoiseWorker:
         lines = []
         for line in process.stdout:
             line = line.rstrip()
+            if line.startswith(NOTE_PREFIX):
+                self.device_note = line[len(NOTE_PREFIX):]
+                continue
             if line.startswith(DEVICE_PREFIX):
                 device = line[len(DEVICE_PREFIX):]
                 report("device", self.device_note if device == "cpu" and self.device_note else f"Device: {device}")
@@ -335,7 +359,7 @@ def denoise(source, destination, overwrite, report, cancellation=None, worker=No
     report("progress", 100)
 
 
-def process_batch(jobs, cancellation, emit):
+def process_batch(jobs, cancellation, emit, target=None):
     failures = []
     completed = 0
     total = len(jobs)
@@ -365,7 +389,7 @@ def process_batch(jobs, cancellation, emit):
 
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="prepare") as preparing, \
          ThreadPoolExecutor(max_workers=1, thread_name_prefix="save") as saving, \
-         DenoiseWorker(cancellation) as worker:
+         DenoiseWorker(cancellation, target) as worker:
         try:
             pending_prepare = preparing.submit(prepare_job, *jobs[0], cancellation)
             for index, (source, _, _) in enumerate(jobs):
@@ -458,6 +482,11 @@ class DenoiseApp(QWidget):
         self.busy = False
         self.cancellation = Cancellation()
         self.interrupted = False
+        self.cuda_target = None
+        self.cuda_operation = None
+        self.cuda_cancel = threading.Event()
+        self.cuda_dialog = None
+        self.settings = QSettings("PhotoNoiseCleaner", "PhotoNoiseCleaner")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -498,10 +527,102 @@ class DenoiseApp(QWidget):
         self.device = QLabel("Device: determined when denoising starts")
         self.device.setWordWrap(True)
         layout.addWidget(self.device)
+        try:
+            is_release = cuda_installer.release_tag() is not None
+        except (OSError, ValueError):
+            logging.exception("Invalid CUDA release configuration")
+            is_release = False
+        if is_release:
+            self.cuda_button = QPushButton("NVIDIA extension...")
+            self.cuda_button.clicked.connect(self.check_cuda_manually)
+            layout.addWidget(self.cuda_button)
+            if self.settings.value("cuda/automatic_offer", True, type=bool):
+                QTimer.singleShot(0, self.check_cuda_automatically)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
         self.browse_button.setFocus()
+
+    def check_cuda_automatically(self):
+        self.check_cuda(manual=False)
+
+    def set_cuda_automatic_offer(self, enabled):
+        self.settings.setValue("cuda/automatic_offer", enabled)
+        self.settings.sync()
+        if self.settings.status() != SETTINGS_NO_ERROR:
+            logging.error("Could not save NVIDIA extension preference")
+            QMessageBox.warning(
+                self, "NVIDIA extension preference",
+                "Could not save the NVIDIA extension preference. Check your settings directory permissions.",
+            )
+
+    def check_cuda_manually(self):
+        self.set_cuda_automatic_offer(True)
+        if self.cuda_target is not None:
+            QMessageBox.information(self, "NVIDIA extension", "The NVIDIA extension is already installed.")
+            return
+        self.check_cuda(manual=True)
+
+    def check_cuda(self, manual):
+        if self.cuda_operation is not None:
+            return
+        self.cuda_operation = "checking"
+
+        def work():
+            try:
+                tag = cuda_installer.eligible()
+                release = cuda_installer.discover(tag) if tag else None
+            except Exception as exc:
+                logging.exception("Could not check for the NVIDIA extension")
+                self.events.put(("cuda_check_error", (manual, str(exc))))
+            else:
+                self.events.put(("cuda_checked", (manual, release)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def offer_cuda(self, manual, release):
+        self.cuda_operation = None
+        if release is None:
+            if manual:
+                QMessageBox.information(
+                    self, "NVIDIA extension", "No compatible NVIDIA extension download is currently available."
+                )
+            return
+        if QMessageBox.question(
+            self, "Install NVIDIA extension?",
+            "A compatible NVIDIA GPU was detected. Download and install the optional NVIDIA extension "
+            f"({sum(part.size for part in release.parts) / 1024**3:.1f} GiB) for GPU acceleration?\n\n"
+            "System-wide installations may require administrator authentication.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            self.set_cuda_automatic_offer(False)
+            return
+        self.cuda_cancel = threading.Event()
+        self.cuda_operation = "installing"
+        self.cuda_dialog = QProgressDialog("Preparing installation...", "Cancel", 0, 100, self)
+        self.cuda_dialog.setWindowTitle("Installing NVIDIA extension")
+        self.cuda_dialog.setAutoClose(False)
+        self.cuda_dialog.setAutoReset(False)
+        self.cuda_dialog.canceled.connect(self.cuda_cancel.set)
+        self.cuda_dialog.show()
+
+        def work():
+            try:
+                target = cuda_installer.install(
+                    release, self.cuda_cancel,
+                    lambda done, total: self.events.put(("cuda_progress", (done, total))),
+                    lambda text: self.events.put(("cuda_status", text)),
+                )
+            except cuda_installer.Cancelled:
+                self.events.put(("cuda_cancelled", None))
+            except Exception as exc:
+                logging.exception("Could not install the NVIDIA extension")
+                self.events.put(("cuda_install_error", str(exc)))
+            else:
+                self.events.put(("cuda_installed", target))
+
+        threading.Thread(target=work, daemon=True).start()
 
     def select(self, paths):
         if self.busy:
@@ -615,9 +736,13 @@ class DenoiseApp(QWidget):
         self.overwrite_originals.setEnabled(False)
         self.device.setText("Device: detecting...")
 
+        target = self.cuda_target
+
         def work():
             try:
-                failures = process_batch(jobs, self.cancellation, lambda kind, value: self.events.put((kind, value)))
+                emit = lambda kind, value: self.events.put((kind, value))
+                failures = (process_batch(jobs, self.cancellation, emit, target)
+                            if target else process_batch(jobs, self.cancellation, emit))
             except DenoisingCancelled:
                 failures = []
             except Exception as exc:
@@ -628,12 +753,16 @@ class DenoiseApp(QWidget):
 
     def poll(self):
         if self.interrupted:
+            if self.cuda_operation == "installing":
+                self.cuda_cancel.set()
+                if self.cuda_dialog:
+                    self.cuda_dialog.setLabelText("Stopping installation...")
             if self.busy:
                 if not self.cancellation.event.is_set():
                     self.cancellation.cancel()
                     self.status.setText("Stopping denoising...")
                     QTimer.singleShot(5000, self.cancellation.kill)
-            else:
+            elif self.cuda_operation != "installing":
                 QApplication.quit()
                 return
         while True:
@@ -643,6 +772,34 @@ class DenoiseApp(QWidget):
                 break
             if kind == "progress":
                 self.progress.setValue(int(value))
+            elif kind == "cuda_checked":
+                if not self.interrupted:
+                    self.offer_cuda(*value)
+            elif kind == "cuda_check_error":
+                self.cuda_operation = None
+                manual, error = value
+                if manual and not self.interrupted:
+                    QMessageBox.critical(self, "NVIDIA extension check failed", error)
+            elif kind == "cuda_progress" and self.cuda_dialog:
+                done, total = value
+                self.cuda_dialog.setRange(0, 100)
+                self.cuda_dialog.setValue(int(100 * done / total))
+            elif kind == "cuda_status" and self.cuda_dialog:
+                self.cuda_dialog.setLabelText(value)
+                self.cuda_dialog.setRange(0, 0)
+            elif kind in ("cuda_cancelled", "cuda_install_error", "cuda_installed"):
+                self.cuda_operation = None
+                if self.cuda_dialog:
+                    self.cuda_dialog.close()
+                    self.cuda_dialog = None
+                if kind == "cuda_installed" and not self.interrupted:
+                    self.cuda_target = value
+                    QMessageBox.information(
+                        self, "NVIDIA extension installed",
+                        "The extension is installed. It will be used for the next batch when CUDA is available.",
+                    )
+                elif kind == "cuda_install_error" and not self.interrupted:
+                    QMessageBox.critical(self, "NVIDIA extension installation failed", value)
             elif kind == "status":
                 self.status.setText(value)
             elif kind == "device":
@@ -672,7 +829,10 @@ class DenoiseApp(QWidget):
                     self.status.setText(f"Denoising complete. Saved {len(jobs)} images." + skipped_text)
 
     def closeEvent(self, event):
-        if self.busy:
+        if self.cuda_operation == "installing":
+            QMessageBox.information(self, "Installation in progress", "Cancel or wait for the installation to finish.")
+            event.ignore()
+        elif self.busy:
             QMessageBox.information(self, "Denoising in progress", "Please wait for denoising to finish.")
             event.ignore()
         else:

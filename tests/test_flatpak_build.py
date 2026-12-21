@@ -42,7 +42,13 @@ class FlatpakBuildTests(unittest.TestCase):
             commands = root / "bin"
             commands.mkdir()
             flatpak = commands / "flatpak"
-            flatpak.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n")
+            flatpak.write_text(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n"
+                "case \"$*\" in *--transition*)\n"
+                "touch \"$PHOTO_NOISE_SMOKE_DIR/transition-ready\"\n"
+                "while [ ! -e \"$PHOTO_NOISE_SMOKE_DIR/transition-go\" ]; do sleep 0.1; done;;\n"
+                "esac\n"
+            )
             flatpak.chmod(0o755)
             builder = commands / "flatpak-builder"
             builder.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$BUILDER_LOG\"\n")
@@ -61,12 +67,50 @@ class FlatpakBuildTests(unittest.TestCase):
                              ["remote-add", "install", "build-init", "build"])
             self.assertIn("--unshare=network", flatpak_calls[3].split())
             self.assertIn("/usr/bin/true", flatpak_calls[3].split())
+            self.assertTrue(any("--transition" in call for call in flatpak_calls))
+            self.assertTrue(any("PhotoNoiseCleaner.Cuda.flatpak" in call for call in flatpak_calls))
             calls = log.read_text().splitlines()
             self.assertEqual(len(calls), 2)
             for call in calls:
                 self.assertIn("--disable-rofiles-fuse", call.split())
             self.assertIn("PhotoNoiseCleaner.json", calls[0])
             self.assertIn("PhotoNoiseCleaner.Cuda.json", calls[1])
+
+    def test_release_tag_is_embedded_only_for_release_builds(self):
+        for tag in ("", "v1.2.3"):
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                commands = root / "bin"
+                commands.mkdir()
+                flatpak = commands / "flatpak"
+                flatpak.write_text(
+                    "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FLATPAK_LOG\"\n"
+                    "case \"$*\" in *--transition*)\n"
+                    "touch \"$PHOTO_NOISE_SMOKE_DIR/transition-ready\"\n"
+                    "while [ ! -e \"$PHOTO_NOISE_SMOKE_DIR/transition-go\" ]; do sleep 0.1; done;;\n"
+                    "esac\n"
+                )
+                flatpak.chmod(0o755)
+                builder = commands / "flatpak-builder"
+                builder.write_text(
+                    "#!/bin/sh\nlast=\nprevious=\n"
+                    "for arg do previous=$last; last=$arg; done\n"
+                    "mkdir -p \"$previous/files/share/photo-noise-cleaner\"\n"
+                )
+                builder.chmod(0o755)
+                env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
+                           FLATPAK_LOG=str(root / "flatpak.log"), PHOTO_NOISE_RELEASE_TAG=tag)
+                output = root / "output"
+                result = subprocess.run(
+                    ["sh", str(ROOT / "flatpak/build.sh"), str(output)],
+                    text=True, capture_output=True, env=env,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                marker = output / "app-build/files/share/photo-noise-cleaner/release-tag"
+                self.assertEqual(marker.exists(), bool(tag))
+                if tag:
+                    self.assertEqual(marker.read_text(), tag + "\n")
+                    self.assertIn("build-export", (root / "flatpak.log").read_text())
 
     def test_fails_before_building_when_runner_cannot_sandbox(self):
         for error in (
