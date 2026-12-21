@@ -71,7 +71,8 @@ The application does not download the model at runtime.
 On a compatible NVIDIA system, a published Flatpak release can offer to
 download and install its matching optional CUDA extension after startup. The
 offer appears only if the extension is missing and the matching GitHub Release
-contains the required download. Accepting it downloads several GiB, verifies
+contains the required download. Downloading and installing the large NVIDIA
+extension may take a few minutes. Accepting it downloads several GiB, verifies
 the release checksums, and installs the extension into the same Flatpak
 installation. Allow additional disk space for the downloaded bundle and the
 installed extension. System installations may require a graphical

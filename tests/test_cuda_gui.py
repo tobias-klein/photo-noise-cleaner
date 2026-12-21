@@ -46,6 +46,20 @@ class CudaGuiTests(unittest.TestCase):
         self.assertFalse(self.window.events.empty())
         self.window.poll()
 
+    def test_offer_explains_extension_download_time(self):
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as question:
+            self.window.offer_cuda(False, self.release)
+        message = question.call_args.args[2]
+        self.assertIn("may take a few minutes", message)
+        self.assertIn("large size", message)
+
+    def test_installed_extension_hides_button_at_startup(self):
+        self.window.close()
+        with mock.patch.object(cuda_installer, "extension_missing", return_value=False):
+            window = denoise_gui.DenoiseApp()
+        self.addCleanup(window.close)
+        self.assertIsNone(window.cuda_button)
+
     def test_declined_offer_is_persisted(self):
         with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
             self.window.offer_cuda(False, self.release)
@@ -95,6 +109,7 @@ class CudaGuiTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertIsNone(self.window.cuda_operation)
         self.assertEqual(self.window.cuda_target, target)
+        self.assertTrue(self.window.cuda_button.isHidden())
         message.assert_called_once()
 
     def test_install_failure_is_shown(self):

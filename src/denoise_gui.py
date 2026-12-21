@@ -558,11 +558,18 @@ class DenoiseApp(QWidget):
             logging.exception("Invalid CUDA release configuration")
             release_tag = None
         is_release = release_tag is not None
+        self.cuda_button = None
         if is_release:
-            self.cuda_button = QPushButton("NVIDIA extension...")
-            self.cuda_button.clicked.connect(self.check_cuda_manually)
-            layout.addWidget(self.cuda_button)
-            if self.settings.value("cuda/automatic_offer", True, type=bool):
+            try:
+                extension_installed = not cuda_installer.extension_missing()
+            except RuntimeError:
+                logging.exception("Could not verify the installed NVIDIA extension")
+                extension_installed = False
+            if not extension_installed:
+                self.cuda_button = QPushButton("NVIDIA extension...")
+                self.cuda_button.clicked.connect(self.check_cuda_manually)
+                layout.addWidget(self.cuda_button)
+            if not extension_installed and self.settings.value("cuda/automatic_offer", True, type=bool):
                 QTimer.singleShot(0, self.check_cuda_automatically)
 
         footer = QHBoxLayout()
@@ -577,6 +584,10 @@ class DenoiseApp(QWidget):
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
         self.browse_button.setFocus()
+
+    def hide_cuda_button(self):
+        if self.cuda_button is not None:
+            self.cuda_button.hide()
 
     def check_cuda_automatically(self):
         self.check_cuda(manual=False)
@@ -627,6 +638,7 @@ class DenoiseApp(QWidget):
             self, "Install NVIDIA extension?",
             "A compatible NVIDIA GPU was detected. Download and install the optional NVIDIA extension "
             f"({sum(part.size for part in release.parts) / 1024**3:.1f} GiB) for GPU acceleration?\n\n"
+            "Downloading and installing it may take a few minutes because of its large size.\n"
             "System-wide installations may require administrator authentication.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
@@ -829,6 +841,7 @@ class DenoiseApp(QWidget):
                     self.cuda_dialog = None
                 if kind == "cuda_installed" and not self.interrupted:
                     self.cuda_target = value
+                    self.hide_cuda_button()
                     QMessageBox.information(
                         self, "NVIDIA extension installed",
                         "The extension is installed. It will be used for the next batch when CUDA is available.",
