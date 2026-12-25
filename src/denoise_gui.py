@@ -35,17 +35,25 @@ APP_ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", Fals
 SCRIPT_DIR = APP_ROOT if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 REPO_ROOT = APP_ROOT
 NIND_DENOISE_ROOT = REPO_ROOT / "nind-denoise"
-MODEL = (
-    NIND_DENOISE_ROOT
-    / "models/nind_denoise"
-    / (
-        "2019-08-03T16:14_nn_train.py_--g_network_UNet_--weight_SSIM_1"
-        "_--batch_size_65_--test_reserve_ursulines-red_stefantiek"
-        "_ursulines-building_MuseeL-Bobo_CourtineDeVillersDebris_MuseeL-Bobo-C500D"
-        "_--train_data_datasets-train-NIND_128_96_--g_model_path_models-20"
+
+
+def model_path(root, windows_bundle):
+    models = root / "models/nind_denoise"
+    if windows_bundle:
+        return models / "generator_280.pt"
+    return (
+        models
+        / (
+            "2019-08-03T16:14_nn_train.py_--g_network_UNet_--weight_SSIM_1"
+            "_--batch_size_65_--test_reserve_ursulines-red_stefantiek"
+            "_ursulines-building_MuseeL-Bobo_CourtineDeVillersDebris_MuseeL-Bobo-C500D"
+            "_--train_data_datasets-train-NIND_128_96_--g_model_path_models-20"
+        )
+        / "generator_280.pt"
     )
-    / "generator_280.pt"
-)
+
+
+MODEL = model_path(NIND_DENOISE_ROOT, sys.platform == "win32" and getattr(sys, "frozen", False))
 TILE_PROGRESS = re.compile(r"^(\d+)/(\d+)$")
 RESULT_PREFIX = "NIND_WORKER_RESULT "
 DEVICE_PREFIX = "NIND_WORKER_DEVICE "

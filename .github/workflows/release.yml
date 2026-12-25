@@ -16,8 +16,31 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.release.tag_name }}
-          submodules: recursive
           persist-credentials: false
+      - name: Identify the pinned denoiser revision
+        id: denoiser
+        shell: pwsh
+        run: |
+          $revision = git rev-parse HEAD:nind-denoise
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "revision=$revision" >> $env:GITHUB_OUTPUT
+      - name: Check out denoiser source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: trougnouf/nind-denoise
+          ref: ${{ steps.denoiser.outputs.revision }}
+          path: nind-denoise
+          sparse-checkout: src
+          persist-credentials: false
+      - name: Extract the model with a Windows-safe path
+        shell: pwsh
+        run: |
+          $modelPath = "models/nind_denoise/2019-08-03T16:14_nn_train.py_--g_network_UNet_--weight_SSIM_1_--batch_size_65_--test_reserve_ursulines-red_stefantiek_ursulines-building_MuseeL-Bobo_CourtineDeVillersDebris_MuseeL-Bobo-C500D_--train_data_datasets-train-NIND_128_96_--g_model_path_models-20/generator_280.pt"
+          $modelDir = Join-Path $PWD "nind-denoise\models\nind_denoise"
+          New-Item -ItemType Directory -Force $modelDir | Out-Null
+          $modelFile = Join-Path $modelDir "generator_280.pt"
+          cmd /d /c "git -C nind-denoise show HEAD:$modelPath > `"$modelFile`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Apply the inference API patch
         run: git -C nind-denoise apply ../patches/denoise-image-gui-api.patch
       - name: Set up Python
@@ -36,9 +59,10 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP "photo-noise-windows"
           New-Item -ItemType Directory -Force "$stage\PhotoNoiseCleaner" | Out-Null
           Copy-Item "dist\PhotoNoiseCleaner\*" "$stage\PhotoNoiseCleaner" -Recurse -Force
-          Copy-Item "nind-denoise\src" "$stage\PhotoNoiseCleaner\nind-denoise\src" -Recurse -Force
-          Copy-Item "nind-denoise\models\nind_denoise" `
-            "$stage\PhotoNoiseCleaner\nind-denoise\models" -Recurse -Force
+          $nind = "$stage\PhotoNoiseCleaner\nind-denoise"
+          New-Item -ItemType Directory -Force "$nind\src", "$nind\models\nind_denoise" | Out-Null
+          Copy-Item "nind-denoise\src\*" "$nind\src" -Recurse -Force
+          Copy-Item "nind-denoise\models\nind_denoise\generator_280.pt" "$nind\models\nind_denoise"
           $archive = Join-Path $env:RUNNER_TEMP "exiftool.zip"
           Invoke-WebRequest `
             "https://exiftool.org/exiftool-13.68_64.zip" -OutFile $archive

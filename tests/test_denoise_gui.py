@@ -2,6 +2,7 @@ import io
 import json
 import os
 from pathlib import Path
+import runpy
 import signal
 import subprocess
 import sys
@@ -114,6 +115,17 @@ class DenoiseGuiTests(unittest.TestCase):
         command = FakeProcess.last_instance.command
         self.assertEqual(command[:2], [sys.executable, "--worker"])
         self.assertIn("--model_path", command)
+
+    def test_windows_bundle_uses_short_model_path(self):
+        windows_model = denoise_gui.model_path(self.root, True)
+        source_model = denoise_gui.model_path(PROJECT_ROOT / "nind-denoise", False)
+        self.assertEqual(windows_model, self.root / "models/nind_denoise/generator_280.pt")
+        self.assertTrue(source_model.is_file())
+        self.assertEqual(source_model, denoise_gui.MODEL)
+        with mock.patch.object(sys, "platform", "win32"), \
+             mock.patch.object(sys, "frozen", True, create=True):
+            frozen = runpy.run_path(str(APP_SRC / "denoise_gui.py"))
+        self.assertEqual(frozen["MODEL"], frozen["NIND_DENOISE_ROOT"] / "models/nind_denoise/generator_280.pt")
 
     def test_bundled_exiftool_is_used_when_not_on_path(self):
         bundled = self.root / "exiftool.exe"
