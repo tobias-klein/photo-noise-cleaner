@@ -1,6 +1,18 @@
 # Photo Noise Cleaner - Changelog
 All notable changes to Photo Noise Cleaner are documented in this file.
 
+## [0.0.4 - 2026-12-25]
+
+### Features
+
+* Add a Windows installer with the application runtime, denoising model, and ExifTool. The Windows build uses CPU-only PyTorch.
+* Build and publish the Windows installer through the release workflow.
+
+### Enhancements
+
+* Consolidate Flatpak and Windows installer files under the packaging directory.
+* Clarify the introduction and source installation documentation.
+
 ## [0.0.3 - 2026-12-21]
 
 ### Features
