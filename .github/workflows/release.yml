@@ -34,9 +34,10 @@ jobs:
           git -C nind-denoise fetch --no-tags --depth=1 https://github.com/trougnouf/nind-denoise.git $env:DENOISER_REVISION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $archive = Join-Path $env:RUNNER_TEMP "nind-source.tar"
-          cmd /d /c "git -C nind-denoise archive FETCH_HEAD src > `"$archive`""
+          cmd /d /c "git -C nind-denoise archive FETCH_HEAD:src > `"$archive`""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          tar -xf $archive -C nind-denoise
+          New-Item -ItemType Directory -Force "nind-denoise\src" | Out-Null
+          tar -xf $archive -C nind-denoise/src
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $modelPath = "models/nind_denoise/2019-08-03T16:14_nn_train.py_--g_network_UNet_--weight_SSIM_1_--batch_size_65_--test_reserve_ursulines-red_stefantiek_ursulines-building_MuseeL-Bobo_CourtineDeVillersDebris_MuseeL-Bobo-C500D_--train_data_datasets-train-NIND_128_96_--g_model_path_models-20/generator_280.pt"
           $modelDir = Join-Path $PWD "nind-denoise\models\nind_denoise"
