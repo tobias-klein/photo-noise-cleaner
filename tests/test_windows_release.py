@@ -8,11 +8,38 @@ import types
 import unittest
 from unittest import mock
 
+from PIL import Image
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class WindowsReleaseTests(unittest.TestCase):
+    def test_windows_icon_is_generated_from_shared_svg_in_multiple_sizes(self):
+        script = ROOT / "packaging/installer/windows/create_icon.py"
+        with tempfile.TemporaryDirectory() as temp:
+            icon = Path(temp) / "PhotoNoiseCleaner.ico"
+            subprocess.run([sys.executable, str(script), str(icon)], check=True)
+            with Image.open(icon) as image:
+                self.assertEqual(image.format, "ICO")
+                self.assertEqual(image.ico.sizes(), {
+                    (16, 16), (24, 24), (32, 32), (48, 48),
+                    (64, 64), (128, 128), (256, 256),
+                })
+                for size in image.ico.sizes():
+                    self.assertIsNotNone(image.ico.getimage(size).getbbox(), size)
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertIn("python packaging/installer/windows/create_icon.py $env:PHOTO_NOISE_WINDOWS_ICON", workflow)
+        self.assertIn('Copy-Item (Join-Path $env:RUNNER_TEMP "PhotoNoiseCleaner.ico")', workflow)
+        installer = (ROOT / "packaging/installer/windows/PhotoNoiseCleaner.iss").read_text()
+        self.assertIn(r"SetupIconFile=stage\PhotoNoiseCleaner\PhotoNoiseCleaner.ico", installer)
+
+    def test_windows_icon_generation_rejects_invalid_svg(self):
+        create_icon = runpy.run_path(str(ROOT / "packaging/installer/windows/create_icon.py"))["create_icon"]
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "Cannot load SVG icon"):
+                create_icon(Path(temp) / "missing.svg", Path(temp) / "icon.ico")
+
     def test_release_workflow_stages_and_verifies_release_tag(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         windows = workflow.split("\n  flatpak:", 1)[0]
@@ -44,17 +71,19 @@ class WindowsReleaseTests(unittest.TestCase):
         pyinstaller = types.ModuleType("PyInstaller")
         utils = types.ModuleType("PyInstaller.utils")
         analysis = mock.Mock(return_value=mock.Mock())
+        exe = mock.Mock()
         modules = {
             "PyInstaller": pyinstaller,
             "PyInstaller.utils": utils,
             "PyInstaller.utils.hooks": hooks,
         }
-        with mock.patch.dict(sys.modules, modules):
+        with mock.patch.dict(sys.modules, modules), \
+             mock.patch.dict("os.environ", {"PHOTO_NOISE_WINDOWS_ICON": "generated.ico"}):
             runpy.run_path(str(spec), init_globals={
                 "SPECPATH": str(spec.parent),
                 "Analysis": analysis,
                 "PYZ": mock.Mock(),
-                "EXE": mock.Mock(),
+                "EXE": exe,
                 "COLLECT": mock.Mock(),
             })
         args, kwargs = analysis.call_args
@@ -65,6 +94,7 @@ class WindowsReleaseTests(unittest.TestCase):
             str(ROOT / "nind-denoise/src/nind_denoise"),
         ])
         self.assertTrue(all(Path(path).exists() for path in args[0] + kwargs["pathex"]))
+        self.assertEqual(exe.call_args.kwargs["icon"], "generated.ico")
 
     def test_pinned_source_and_model_extract_without_checkout(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()

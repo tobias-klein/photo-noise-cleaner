@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all
@@ -36,6 +37,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="PhotoNoiseCleaner",
+    icon=os.environ["PHOTO_NOISE_WINDOWS_ICON"],
     console=False,
     disable_windowed_traceback=False,
 )

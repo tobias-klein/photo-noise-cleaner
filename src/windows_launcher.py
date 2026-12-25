@@ -41,19 +41,25 @@ def main():
         import torchvision
         import denoise_worker
 
-        from denoise_gui import APP_ROOT, MODEL, exiftool_executable
+        from PySide6.QtWidgets import QApplication
+        from denoise_gui import APP_ROOT, MODEL, application_icon, exiftool_executable
 
         executable = exiftool_executable()
         required = (
             MODEL,
             APP_ROOT / "nind-denoise" / "src" / "nind_denoise" / "configs" / "common_conf_default.yaml",
             APP_ROOT / "nind-denoise" / "src" / "common",
+            APP_ROOT / "PhotoNoiseCleaner.svg",
+            APP_ROOT / "PhotoNoiseCleaner.ico",
         )
         missing = [str(path) for path in required if not path.exists()]
         if executable is None:
             missing.append("exiftool.exe")
         if missing:
             raise RuntimeError("Windows package is missing required files: " + ", ".join(missing))
+        app = QApplication.instance() or QApplication([])
+        if application_icon().pixmap(32, 32).isNull():
+            raise RuntimeError("Windows package application icon could not be rendered.")
         version = verify_release_version(os.environ.get("PHOTO_NOISE_RELEASE_TAG"))
         subprocess.run([executable, "-ver"], capture_output=True, text=True, check=True)
         print(

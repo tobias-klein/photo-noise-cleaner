@@ -73,6 +73,8 @@ def application_release_tag():
 
 
 def application_icon():
+    if is_windows_bundle():
+        return QIcon(str(APP_ROOT / "PhotoNoiseCleaner.svg"))
     icon = QIcon.fromTheme(APP_ID)
     if not icon.isNull():
         return icon

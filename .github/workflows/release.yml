@@ -56,7 +56,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-windows.txt pyinstaller
       - name: Build Windows application
-        run: pyinstaller --noconfirm packaging/installer/windows/PhotoNoiseCleaner.spec
+        shell: pwsh
+        run: |
+          $env:PHOTO_NOISE_WINDOWS_ICON = Join-Path $env:RUNNER_TEMP "PhotoNoiseCleaner.ico"
+          python packaging/installer/windows/create_icon.py $env:PHOTO_NOISE_WINDOWS_ICON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pyinstaller --noconfirm packaging/installer/windows/PhotoNoiseCleaner.spec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage application and ExifTool
         shell: pwsh
         env:
@@ -97,12 +103,15 @@ jobs:
           Remove-Item "$stage\exiftool-unpacked" -Recurse -Force
           Copy-Item "packaging\flatpak\io.github.tobias_klein.PhotoNoiseCleaner.svg" `
             "$stage\PhotoNoiseCleaner\PhotoNoiseCleaner.svg"
+          Copy-Item (Join-Path $env:RUNNER_TEMP "PhotoNoiseCleaner.ico") `
+            "$stage\PhotoNoiseCleaner\PhotoNoiseCleaner.ico"
           New-Item -ItemType Directory -Force "packaging\installer\windows\stage" | Out-Null
           Copy-Item "$stage\*" "packaging\installer\windows\stage" -Recurse -Force
       - name: Smoke-test packaged application
         shell: pwsh
         env:
           PHOTO_NOISE_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          QT_QPA_PLATFORM: offscreen
         run: |
           $stdin = Join-Path $env:RUNNER_TEMP "windows-smoke-stdin.txt"
           $stdout = Join-Path $env:RUNNER_TEMP "windows-smoke-stdout.txt"

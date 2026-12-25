@@ -650,6 +650,19 @@ class DenoiseGuiTests(unittest.TestCase):
         self.assertFalse(window.windowIcon().isNull())
         self.assertFalse(app.windowIcon().isNull())
 
+    def test_windows_bundle_loads_the_staged_icon(self):
+        app = QApplication.instance() or QApplication([])
+        source = PROJECT_ROOT / "packaging/flatpak" / f"{denoise_gui.APP_ID}.svg"
+        (self.root / "PhotoNoiseCleaner.svg").write_bytes(source.read_bytes())
+        with mock.patch.object(denoise_gui, "REPO_ROOT", self.root), \
+             mock.patch.object(denoise_gui, "APP_ROOT", self.root), \
+             mock.patch.object(denoise_gui.sys, "platform", "win32"), \
+             mock.patch.object(denoise_gui.sys, "frozen", True, create=True), \
+             mock.patch.object(denoise_gui.QIcon, "fromTheme", return_value=denoise_gui.QIcon()):
+            icon = denoise_gui.application_icon()
+        self.assertFalse(icon.isNull())
+        self.assertFalse(icon.pixmap(32, 32).isNull())
+
     def test_window_shows_release_version_in_bottom_right(self):
         app = QApplication.instance() or QApplication([])
         with mock.patch.object(denoise_gui.cuda_installer, "release_tag", return_value="v1.2.3"):

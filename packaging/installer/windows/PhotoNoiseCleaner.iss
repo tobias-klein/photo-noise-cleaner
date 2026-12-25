@@ -7,6 +7,7 @@ AppId={{B1A1CC92-66D4-4B12-A8AA-7BFBC7F2B93A}
 AppName=Photo Noise Cleaner
 AppVersion={#AppVersion}
 AppPublisher=Tobias Klein
+SetupIconFile=stage\PhotoNoiseCleaner\PhotoNoiseCleaner.ico
 DefaultDirName={autopf}\Photo Noise Cleaner
 DefaultGroupName=Photo Noise Cleaner
 UninstallDisplayIcon={app}\PhotoNoiseCleaner.exe

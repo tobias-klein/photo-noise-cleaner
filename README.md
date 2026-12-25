@@ -64,6 +64,8 @@ committed to the upstream submodule.
   CPU-only PyTorch; Windows CUDA acceleration is not included.
   Published Windows and Flatpak releases show their release tag in the
   application; source and local development builds show `development build`.
+  The Windows release build generates its executable and installer icons from
+  the same SVG artwork used by the application window.
 - **Linux from source:** Install Python and pip dependencies from
   `requirements.txt`, plus ExifTool (`exiftool`) on `PATH`. The Python
   dependencies include those listed in the upstream [README](nind-denoise/README.md)
