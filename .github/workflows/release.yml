@@ -43,7 +43,7 @@ jobs:
           $modelDir = Join-Path $PWD "nind-denoise\models\nind_denoise"
           New-Item -ItemType Directory -Force $modelDir | Out-Null
           $modelFile = Join-Path $modelDir "generator_280.pt"
-          cmd /d /c "git -C nind-denoise show FETCH_HEAD:$modelPath > `"$modelFile`""
+          cmd /d /c "git -C nind-denoise cat-file blob FETCH_HEAD:$modelPath > `"$modelFile`""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Apply the inference API patch
         run: git -C nind-denoise apply --no-index ../patches/denoise-image-gui-api.patch

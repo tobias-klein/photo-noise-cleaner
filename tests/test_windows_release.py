@@ -16,6 +16,7 @@ class WindowsReleaseTests(unittest.TestCase):
         model_path = match.group(1)
         self.assertIn("git -C nind-denoise archive FETCH_HEAD:src", workflow)
         self.assertIn("tar -xf $archive -C nind-denoise/src", workflow)
+        self.assertIn("git -C nind-denoise cat-file blob FETCH_HEAD:$modelPath", workflow)
         revision = subprocess.check_output(
             ["git", "rev-parse", "HEAD:nind-denoise"], cwd=ROOT, text=True
         ).strip()
@@ -39,7 +40,7 @@ class WindowsReleaseTests(unittest.TestCase):
             model.parent.mkdir(parents=True)
             with model.open("wb") as output:
                 subprocess.run(
-                    ["git", "-C", str(repository), "show", f"FETCH_HEAD:{model_path}"],
+                    ["git", "-C", str(repository), "cat-file", "blob", f"FETCH_HEAD:{model_path}"],
                     stdout=output, check=True,
                 )
             actual = subprocess.check_output(["git", "hash-object", str(model)], text=True).strip()
