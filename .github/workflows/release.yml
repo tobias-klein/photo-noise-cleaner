@@ -69,7 +69,11 @@ jobs:
           Copy-Item "nind-denoise\models\nind_denoise\generator_280.pt" "$nind\models\nind_denoise"
           $archive = Join-Path $env:RUNNER_TEMP "exiftool.zip"
           Invoke-WebRequest `
-            "https://exiftool.org/exiftool-13.68_64.zip" -OutFile $archive
+            "https://downloads.sourceforge.net/project/exiftool/exiftool-13.71_64.zip" -OutFile $archive
+          $expectedHash = "5f3fbd6803f8e5850aa7c998e3d482b7c3cd6bd2729d642cfa3d7fd85953bd09"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $expectedHash) {
+            throw "ExifTool archive SHA-256 does not match the pinned checksum."
+          }
           Expand-Archive $archive "$stage\exiftool-unpacked"
           $exiftool = Get-ChildItem "$stage\exiftool-unpacked" -Filter "exiftool(-k).exe" -Recurse |
             Select-Object -First 1
