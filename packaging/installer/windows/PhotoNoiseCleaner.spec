@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_all
 
 
+root = Path(SPECPATH).resolve().parents[2]
 datas = []
 binaries = []
 hiddenimports = ["denoise_gui", "denoise_worker"]
@@ -11,11 +14,11 @@ for package in ("PySide6", "cv2", "numpy", "piqa", "torch", "torchvision", "yaml
     hiddenimports += package_hiddenimports
 
 analysis = Analysis(
-    ["src/windows_launcher.py"],
+    [str(root / "src/windows_launcher.py")],
     pathex=[
-        "src",
-        "nind-denoise/src",
-        "nind-denoise/src/nind_denoise",
+        str(root / "src"),
+        str(root / "nind-denoise/src"),
+        str(root / "nind-denoise/src/nind_denoise"),
     ],
     binaries=binaries,
     datas=datas,

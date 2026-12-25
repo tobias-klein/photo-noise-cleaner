@@ -1,14 +1,47 @@
 import re
 from pathlib import Path
+import runpy
 import subprocess
+import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class WindowsReleaseTests(unittest.TestCase):
+    def test_pyinstaller_spec_resolves_paths_from_spec_directory(self):
+        spec = ROOT / "packaging/installer/windows/PhotoNoiseCleaner.spec"
+        hooks = types.ModuleType("PyInstaller.utils.hooks")
+        hooks.collect_all = mock.Mock(return_value=([], [], []))
+        pyinstaller = types.ModuleType("PyInstaller")
+        utils = types.ModuleType("PyInstaller.utils")
+        analysis = mock.Mock(return_value=mock.Mock())
+        modules = {
+            "PyInstaller": pyinstaller,
+            "PyInstaller.utils": utils,
+            "PyInstaller.utils.hooks": hooks,
+        }
+        with mock.patch.dict(sys.modules, modules):
+            runpy.run_path(str(spec), init_globals={
+                "SPECPATH": str(spec.parent),
+                "Analysis": analysis,
+                "PYZ": mock.Mock(),
+                "EXE": mock.Mock(),
+                "COLLECT": mock.Mock(),
+            })
+        args, kwargs = analysis.call_args
+        self.assertEqual(args[0], [str(ROOT / "src/windows_launcher.py")])
+        self.assertEqual(kwargs["pathex"], [
+            str(ROOT / "src"),
+            str(ROOT / "nind-denoise/src"),
+            str(ROOT / "nind-denoise/src/nind_denoise"),
+        ])
+        self.assertTrue(all(Path(path).exists() for path in args[0] + kwargs["pathex"]))
+
     def test_pinned_source_and_model_extract_without_checkout(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         match = re.search(r'\$modelPath = "([^"]+)"', workflow)
