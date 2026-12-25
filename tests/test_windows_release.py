@@ -1,0 +1,56 @@
+import re
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class WindowsReleaseTests(unittest.TestCase):
+    def test_pinned_source_and_model_extract_without_checkout(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        match = re.search(r'\$modelPath = "([^"]+)"', workflow)
+        self.assertIsNotNone(match)
+        model_path = match.group(1)
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:nind-denoise"], cwd=ROOT, text=True
+        ).strip()
+        with tempfile.TemporaryDirectory() as temp:
+            repository = Path(temp) / "nind-denoise"
+            subprocess.run(["git", "init", "-q", str(repository)], check=True)
+            subprocess.run(
+                ["git", "-C", str(repository), "fetch", "-q", "--no-tags", "--depth=1",
+                 str(ROOT / "nind-denoise"), revision], check=True,
+            )
+            archive = Path(temp) / "source.tar"
+            with archive.open("wb") as output:
+                subprocess.run(
+                    ["git", "-C", str(repository), "archive", "FETCH_HEAD", "src"],
+                    stdout=output, check=True,
+                )
+            subprocess.run(["tar", "-xf", str(archive), "-C", str(repository)], check=True)
+            model = repository / "models/nind_denoise/generator_280.pt"
+            model.parent.mkdir(parents=True)
+            with model.open("wb") as output:
+                subprocess.run(
+                    ["git", "-C", str(repository), "show", f"FETCH_HEAD:{model_path}"],
+                    stdout=output, check=True,
+                )
+            actual = subprocess.check_output(["git", "hash-object", str(model)], text=True).strip()
+            expected = subprocess.check_output(
+                ["git", "-C", str(repository), "rev-parse", f"FETCH_HEAD:{model_path}"],
+                text=True,
+            ).strip()
+            self.assertEqual(actual, expected)
+            subprocess.run(
+                ["git", "-C", str(repository), "apply", "--no-index",
+                 str(ROOT / "patches/denoise-image-gui-api.patch")], check=True,
+            )
+            source = (repository / "src/nind_denoise/denoise_image.py").read_text()
+            self.assertIn("def load_model(args):", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

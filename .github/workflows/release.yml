@@ -24,25 +24,28 @@ jobs:
           $revision = git rev-parse HEAD:nind-denoise
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "revision=$revision" >> $env:GITHUB_OUTPUT
-      - name: Check out denoiser source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: trougnouf/nind-denoise
-          ref: ${{ steps.denoiser.outputs.revision }}
-          path: nind-denoise
-          sparse-checkout: src
-          persist-credentials: false
-      - name: Extract the model with a Windows-safe path
+      - name: Extract pinned denoiser source and model
         shell: pwsh
+        env:
+          DENOISER_REVISION: ${{ steps.denoiser.outputs.revision }}
         run: |
+          git init nind-denoise
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C nind-denoise fetch --no-tags --depth=1 https://github.com/trougnouf/nind-denoise.git $env:DENOISER_REVISION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = Join-Path $env:RUNNER_TEMP "nind-source.tar"
+          cmd /d /c "git -C nind-denoise archive FETCH_HEAD src > `"$archive`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar -xf $archive -C nind-denoise
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $modelPath = "models/nind_denoise/2019-08-03T16:14_nn_train.py_--g_network_UNet_--weight_SSIM_1_--batch_size_65_--test_reserve_ursulines-red_stefantiek_ursulines-building_MuseeL-Bobo_CourtineDeVillersDebris_MuseeL-Bobo-C500D_--train_data_datasets-train-NIND_128_96_--g_model_path_models-20/generator_280.pt"
           $modelDir = Join-Path $PWD "nind-denoise\models\nind_denoise"
           New-Item -ItemType Directory -Force $modelDir | Out-Null
           $modelFile = Join-Path $modelDir "generator_280.pt"
-          cmd /d /c "git -C nind-denoise show HEAD:$modelPath > `"$modelFile`""
+          cmd /d /c "git -C nind-denoise show FETCH_HEAD:$modelPath > `"$modelFile`""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Apply the inference API patch
-        run: git -C nind-denoise apply ../patches/denoise-image-gui-api.patch
+        run: git -C nind-denoise apply --no-index ../patches/denoise-image-gui-api.patch
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
