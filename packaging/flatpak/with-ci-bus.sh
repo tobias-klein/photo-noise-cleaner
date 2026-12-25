@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -eq 0 ]; then
-    echo "Usage: sh flatpak/with-ci-bus.sh COMMAND [ARGUMENT ...]" >&2
+    echo "Usage: sh packaging/flatpak/with-ci-bus.sh COMMAND [ARGUMENT ...]" >&2
     exit 2
 fi
 

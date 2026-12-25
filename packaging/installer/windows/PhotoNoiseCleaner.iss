@@ -25,9 +25,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "stage\PhotoNoiseCleaner\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "stage\nind-denoise\*"; DestDir: "{app}\nind-denoise"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "stage\exiftool\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\..\flatpak\io.github.tobias_klein.PhotoNoiseCleaner.svg"; DestDir: "{app}"; DestName: "PhotoNoiseCleaner.svg"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Photo Noise Cleaner"; Filename: "{app}\PhotoNoiseCleaner.exe"; WorkingDir: "{app}"

@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -ne 3 ]; then
-    echo "Usage: sh flatpak/prepare-release.sh VERSION BUILD_DIRECTORY ASSET_DIRECTORY" >&2
+    echo "Usage: sh packaging/flatpak/prepare-release.sh VERSION BUILD_DIRECTORY ASSET_DIRECTORY" >&2
     exit 2
 fi
 version=$1

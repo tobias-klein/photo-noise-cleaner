@@ -158,7 +158,7 @@ Install `flatpak`, `flatpak-builder`, Git, the D-Bus command-line tools
 Builder host dependencies, then run:
 
 ```bash
-sh flatpak/build.sh /path/to/empty-build-directory
+sh packaging/flatpak/build.sh /path/to/empty-build-directory
 ```
 
 The build downloads the pinned runtime and sources and needs at least 60 GiB

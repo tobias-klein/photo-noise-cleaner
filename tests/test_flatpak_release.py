@@ -24,7 +24,7 @@ class FlatpakReleaseTests(unittest.TestCase):
     def prepare(self, part_bytes):
         env = dict(os.environ, FLATPAK_PART_BYTES=str(part_bytes))
         return subprocess.run(
-            ["sh", str(ROOT / "flatpak/prepare-release.sh"), "v1.2.3",
+            ["sh", str(ROOT / "packaging/flatpak/prepare-release.sh"), "v1.2.3",
              str(self.build), str(self.assets)],
             text=True, capture_output=True, env=env,
         )
@@ -65,7 +65,7 @@ class FlatpakReleaseTests(unittest.TestCase):
 
     def test_rejects_tag_that_could_be_treated_as_an_option(self):
         result = subprocess.run(
-            ["sh", str(ROOT / "flatpak/prepare-release.sh"), "-bad",
+            ["sh", str(ROOT / "packaging/flatpak/prepare-release.sh"), "-bad",
              str(self.build), str(self.assets)],
             text=True, capture_output=True,
         )

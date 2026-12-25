@@ -78,7 +78,7 @@
       "sources": [
         {
           "type": "dir",
-          "path": "../src",
+          "path": "../../src",
           "dest": "src",
           "skip": ["__pycache__", "*.pyc"]
         },
@@ -91,7 +91,7 @@
         },
         {
           "type": "file",
-          "path": "../patches/denoise-image-gui-api.patch"
+          "path": "../../patches/denoise-image-gui-api.patch"
         },
         {
           "type": "file",

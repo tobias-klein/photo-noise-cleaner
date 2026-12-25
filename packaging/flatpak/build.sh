@@ -2,17 +2,17 @@
 set -eu
 
 if [ "$#" -ne 1 ]; then
-    echo "Usage: sh flatpak/build.sh OUTPUT_DIRECTORY" >&2
+    echo "Usage: sh packaging/flatpak/build.sh OUTPUT_DIRECTORY" >&2
     exit 2
 fi
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 mkdir -p "$1"
 work=$(CDPATH= cd -- "$1" && pwd)
 app=io.github.tobias_klein.PhotoNoiseCleaner
 sdk=org.freedesktop.Sdk//25.08
 platform=org.freedesktop.Platform//25.08
-manifest="$root/flatpak/$app.json"
+manifest="$root/packaging/flatpak/$app.json"
 release_tag=${PHOTO_NOISE_RELEASE_TAG:-}
 if [ -n "$release_tag" ]; then
     case "$release_tag" in
@@ -62,10 +62,10 @@ flatpak run --env=QT_QPA_PLATFORM=offscreen \
 
 flatpak-builder --user --disable-rofiles-fuse --jobs="${FLATPAK_BUILD_JOBS:-4}" \
     --state-dir="$work/builder-state" --repo="$work/repo" \
-    "$work/cuda-build" "$root/flatpak/$app.Cuda.json"
+    "$work/cuda-build" "$root/packaging/flatpak/$app.Cuda.json"
 flatpak build-bundle --runtime --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$work/repo" "$work/$app.Cuda.flatpak" "$app.Cuda" 1
-dbus-run-session -- sh "$root/flatpak/transition-smoke.sh" "$work" "$app"
+dbus-run-session -- sh "$root/packaging/flatpak/transition-smoke.sh" "$work" "$app"
 
 flatpak run --command=sh "$app" -c 'test -f /app/cuda/abi-1 && test -d /app/cuda/python'
 flatpak run --env=PYTHONPATH=/app/cuda/python:/app/lib/python3.13/site-packages \

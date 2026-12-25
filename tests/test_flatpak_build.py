@@ -21,7 +21,7 @@ class FlatpakBuildTests(unittest.TestCase):
             'test "$1" = "argument with spaces"'
         )
         result = subprocess.run(
-            ["sh", str(ROOT / "flatpak/with-ci-bus.sh"), "sh", "-c",
+            ["sh", str(ROOT / "packaging/flatpak/with-ci-bus.sh"), "sh", "-c",
              command, "sh", "argument with spaces"],
             text=True, capture_output=True, env=env,
         )
@@ -31,7 +31,7 @@ class FlatpakBuildTests(unittest.TestCase):
         if not shutil.which("dbus-run-session"):
             self.skipTest("dbus-run-session is required")
         result = subprocess.run(
-            ["sh", str(ROOT / "flatpak/with-ci-bus.sh"), "sh", "-c", "exit 42"],
+            ["sh", str(ROOT / "packaging/flatpak/with-ci-bus.sh"), "sh", "-c", "exit 42"],
             text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 42, result.stderr)
@@ -58,7 +58,7 @@ class FlatpakBuildTests(unittest.TestCase):
             env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
                        BUILDER_LOG=str(log), FLATPAK_LOG=str(flatpak_log))
             result = subprocess.run(
-                ["sh", str(ROOT / "flatpak/build.sh"), str(root / "output")],
+                ["sh", str(ROOT / "packaging/flatpak/build.sh"), str(root / "output")],
                 text=True, capture_output=True, env=env,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -102,7 +102,7 @@ class FlatpakBuildTests(unittest.TestCase):
                            FLATPAK_LOG=str(root / "flatpak.log"), PHOTO_NOISE_RELEASE_TAG=tag)
                 output = root / "output"
                 result = subprocess.run(
-                    ["sh", str(ROOT / "flatpak/build.sh"), str(output)],
+                    ["sh", str(ROOT / "packaging/flatpak/build.sh"), str(output)],
                     text=True, capture_output=True, env=env,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -140,7 +140,7 @@ class FlatpakBuildTests(unittest.TestCase):
             env = dict(os.environ, PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
                        FLATPAK_LOG=str(flatpak_log), BUILDER_LOG=str(builder_log))
             result = subprocess.run(
-                ["sh", str(ROOT / "flatpak/build.sh"), str(root / "output")],
+                ["sh", str(ROOT / "packaging/flatpak/build.sh"), str(root / "output")],
                 text=True, capture_output=True, env=env,
             )
             self.assertNotEqual(result.returncode, 0)

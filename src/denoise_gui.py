@@ -59,7 +59,7 @@ def application_icon():
     if not icon.isNull():
         return icon
     candidates = (
-        REPO_ROOT / "flatpak" / f"{APP_ID}.svg",
+        REPO_ROOT / "packaging" / "flatpak" / f"{APP_ID}.svg",
         REPO_ROOT / f"{APP_ID}.svg",
         Path(f"/app/share/icons/hicolor/scalable/apps/{APP_ID}.svg"),
         Path(f"/usr/share/icons/hicolor/scalable/apps/{APP_ID}.svg"),
