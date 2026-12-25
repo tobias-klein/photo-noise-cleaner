@@ -62,6 +62,16 @@ SETTINGS_NO_ERROR = QSettings.Status.NoError
 APP_ID = "io.github.tobias_klein.PhotoNoiseCleaner"
 
 
+def is_windows_bundle():
+    return sys.platform == "win32" and getattr(sys, "frozen", False)
+
+
+def application_release_tag():
+    if is_windows_bundle():
+        return cuda_installer.read_release_tag(APP_ROOT / "release-tag")
+    return cuda_installer.release_tag()
+
+
 def application_icon():
     icon = QIcon.fromTheme(APP_ID)
     if not icon.isNull():
@@ -577,11 +587,11 @@ class DenoiseApp(QWidget):
         self.device.setWordWrap(True)
         layout.addWidget(self.device)
         try:
-            release_tag = cuda_installer.release_tag()
+            release_tag = application_release_tag()
         except (OSError, ValueError):
-            logging.exception("Invalid CUDA release configuration")
+            logging.exception("Invalid release configuration")
             release_tag = None
-        is_release = release_tag is not None
+        is_release = release_tag is not None and not is_windows_bundle()
         self.cuda_button = None
         if is_release:
             try:

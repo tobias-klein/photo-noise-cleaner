@@ -59,10 +59,19 @@ jobs:
         run: pyinstaller --noconfirm packaging/installer/windows/PhotoNoiseCleaner.spec
       - name: Stage application and ExifTool
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
+          if ($env:RELEASE_TAG -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+            throw "Invalid release version: $env:RELEASE_TAG"
+          }
           $stage = Join-Path $env:RUNNER_TEMP "photo-noise-windows"
           New-Item -ItemType Directory -Force "$stage\PhotoNoiseCleaner" | Out-Null
           Copy-Item "dist\PhotoNoiseCleaner\*" "$stage\PhotoNoiseCleaner" -Recurse -Force
+          [System.IO.File]::WriteAllText(
+            "$stage\PhotoNoiseCleaner\release-tag", "$env:RELEASE_TAG`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
           $nind = "$stage\PhotoNoiseCleaner\nind-denoise"
           New-Item -ItemType Directory -Force "$nind\src", "$nind\models\nind_denoise" | Out-Null
           Copy-Item "nind-denoise\src\*" "$nind\src" -Recurse -Force
@@ -91,7 +100,20 @@ jobs:
           New-Item -ItemType Directory -Force "packaging\installer\windows\stage" | Out-Null
           Copy-Item "$stage\*" "packaging\installer\windows\stage" -Recurse -Force
       - name: Smoke-test packaged application
-        run: packaging\installer\windows\stage\PhotoNoiseCleaner\PhotoNoiseCleaner.exe --self-test
+        shell: pwsh
+        env:
+          PHOTO_NOISE_RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $stdin = Join-Path $env:RUNNER_TEMP "windows-smoke-stdin.txt"
+          $stdout = Join-Path $env:RUNNER_TEMP "windows-smoke-stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "windows-smoke-stderr.txt"
+          New-Item -ItemType File -Force $stdin | Out-Null
+          $process = Start-Process -FilePath "packaging\installer\windows\stage\PhotoNoiseCleaner\PhotoNoiseCleaner.exe" `
+            -ArgumentList "--self-test" -RedirectStandardInput $stdin `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru
+          Get-Content $stdout
+          Get-Content $stderr
+          if ($process.ExitCode -ne 0) { throw "Windows bundle smoke test failed with exit code $($process.ExitCode)." }
       - name: Build Windows installer
         shell: pwsh
         env:

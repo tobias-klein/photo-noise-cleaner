@@ -658,6 +658,29 @@ class DenoiseGuiTests(unittest.TestCase):
         self.assertEqual(window.version_label.text(), "Version: v1.2.3")
         self.assertEqual(window.version_label.alignment(), Qt.AlignRight | Qt.AlignVCenter)
 
+    def test_windows_release_version_does_not_enable_flatpak_cuda_installer(self):
+        app = QApplication.instance() or QApplication([])
+        (self.root / "release-tag").write_text("v0.0.4\n", encoding="utf-8")
+        with mock.patch.object(denoise_gui, "APP_ROOT", self.root), \
+             mock.patch.object(denoise_gui.sys, "platform", "win32"), \
+             mock.patch.object(denoise_gui.sys, "frozen", True, create=True), \
+             mock.patch.object(denoise_gui.cuda_installer, "release_tag", return_value=None), \
+             mock.patch.object(denoise_gui.cuda_installer, "extension_missing") as extension_missing:
+            window = denoise_gui.DenoiseApp()
+        self.addCleanup(window.close)
+        self.assertEqual(window.version_label.text(), "Version: v0.0.4")
+        self.assertIsNone(window.cuda_button)
+        extension_missing.assert_not_called()
+
+    def test_windows_release_version_validates_marker_and_allows_development_builds(self):
+        with mock.patch.object(denoise_gui, "APP_ROOT", self.root), \
+             mock.patch.object(denoise_gui.sys, "platform", "win32"), \
+             mock.patch.object(denoise_gui.sys, "frozen", True, create=True):
+            self.assertIsNone(denoise_gui.application_release_tag())
+            (self.root / "release-tag").write_text("invalid tag\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid embedded release version"):
+                denoise_gui.application_release_tag()
+
     def test_initial_focus_is_on_browse_and_postfix_remains_editable(self):
         app = QApplication.instance() or QApplication([])
         window = denoise_gui.DenoiseApp()

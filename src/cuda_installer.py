@@ -55,13 +55,19 @@ class Installation:
     branch: str
 
 
-def release_tag():
-    if os.environ.get("FLATPAK_ID") != FLATPAK_ID or not RELEASE_TAG.is_file():
+def read_release_tag(marker):
+    if not marker.is_file():
         return None
-    tag = RELEASE_TAG.read_text(encoding="utf-8").strip()
+    tag = marker.read_text(encoding="utf-8").strip()
     if not TAG_PATTERN.fullmatch(tag):
         raise ValueError("Invalid embedded release version.")
     return tag
+
+
+def release_tag():
+    if os.environ.get("FLATPAK_ID") != FLATPAK_ID:
+        return None
+    return read_release_tag(RELEASE_TAG)
 
 
 def extension_missing():

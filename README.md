@@ -62,6 +62,8 @@ committed to the upstream submodule.
   It includes the application runtime, dependencies, model, and ExifTool.
   Windows builds target 64-bit Windows 10 and 11. The installer currently uses
   CPU-only PyTorch; Windows CUDA acceleration is not included.
+  Published Windows and Flatpak releases show their release tag in the
+  application; source and local development builds show `development build`.
 - **Linux from source:** Install Python and pip dependencies from
   `requirements.txt`, plus ExifTool (`exiftool`) on `PATH`. The Python
   dependencies include those listed in the upstream [README](nind-denoise/README.md)

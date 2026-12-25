@@ -13,6 +13,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WindowsReleaseTests(unittest.TestCase):
+    def test_release_workflow_stages_and_verifies_release_tag(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        windows = workflow.split("\n  flatpak:", 1)[0]
+        self.assertIn('RELEASE_TAG: ${{ github.event.release.tag_name }}', windows)
+        self.assertIn('"$stage\\PhotoNoiseCleaner\\release-tag", "$env:RELEASE_TAG`n"', windows)
+        self.assertIn('PHOTO_NOISE_RELEASE_TAG: ${{ github.event.release.tag_name }}', windows)
+        self.assertIn('-ArgumentList "--self-test" -RedirectStandardInput $stdin', windows)
+        self.assertIn("-RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru", windows)
+        self.assertIn("if ($process.ExitCode -ne 0)", windows)
+        installer = (ROOT / "packaging/installer/windows/PhotoNoiseCleaner.iss").read_text()
+        self.assertIn('Source: "stage\\PhotoNoiseCleaner\\*"', installer)
+
+    def test_packaged_self_test_requires_and_checks_release_version(self):
+        launcher = runpy.run_path(str(ROOT / "src/windows_launcher.py"))
+        gui = types.ModuleType("denoise_gui")
+        gui.application_release_tag = mock.Mock(return_value="v0.0.4")
+        with mock.patch.dict(sys.modules, {"denoise_gui": gui}):
+            self.assertEqual(launcher["verify_release_version"]("v0.0.4"), "v0.0.4")
+            with self.assertRaisesRegex(RuntimeError, "version mismatch"):
+                launcher["verify_release_version"]("v0.0.5")
+            gui.application_release_tag.return_value = None
+            with self.assertRaisesRegex(RuntimeError, "version mismatch"):
+                launcher["verify_release_version"]("v0.0.4")
+
     def test_pyinstaller_spec_resolves_paths_from_spec_directory(self):
         spec = ROOT / "packaging/installer/windows/PhotoNoiseCleaner.spec"
         hooks = types.ModuleType("PyInstaller.utils.hooks")
