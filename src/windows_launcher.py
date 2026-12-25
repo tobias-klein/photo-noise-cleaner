@@ -1,0 +1,61 @@
+"""Entrypoint used by the Windows application bundle."""
+
+import os
+import sys
+
+
+def connect_standard_streams():
+    if sys.stdin is None:
+        sys.stdin = os.fdopen(0, "r", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = os.fdopen(1, "w", encoding="utf-8", buffering=1)
+    if sys.stderr is None:
+        sys.stderr = os.fdopen(2, "w", encoding="utf-8", buffering=1)
+
+
+def main():
+    if "--worker" in sys.argv[1:]:
+        sys.argv.remove("--worker")
+        connect_standard_streams()
+        sys.stdout.reconfigure(line_buffering=True, write_through=True)
+        from denoise_worker import main as worker_main
+        worker_main()
+        return 0
+
+    if "--self-test" in sys.argv[1:]:
+        connect_standard_streams()
+        import subprocess
+        import cv2
+        import numpy
+        import PySide6
+        import torch
+        import torchvision
+        import denoise_worker
+
+        from denoise_gui import APP_ROOT, MODEL, exiftool_executable
+
+        executable = exiftool_executable()
+        required = (
+            MODEL,
+            APP_ROOT / "nind-denoise" / "src" / "nind_denoise" / "configs" / "common_conf_default.yaml",
+            APP_ROOT / "nind-denoise" / "src" / "common",
+        )
+        missing = [str(path) for path in required if not path.exists()]
+        if executable is None:
+            missing.append("exiftool.exe")
+        if missing:
+            raise RuntimeError("Windows package is missing required files: " + ", ".join(missing))
+        subprocess.run([executable, "-ver"], capture_output=True, text=True, check=True)
+        print(
+            f"Windows bundle OK: torch {torch.__version__}, torchvision {torchvision.__version__}, "
+            f"NumPy {numpy.__version__}, OpenCV {cv2.__version__}, Qt {PySide6.__version__}, "
+            f"worker {denoise_worker.__name__}"
+        )
+        return 0
+
+    from denoise_gui import main as gui_main
+    return gui_main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

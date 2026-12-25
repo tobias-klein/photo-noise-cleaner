@@ -4,8 +4,9 @@ High ISO settings make it possible to photograph in low light, but they also
 introduce visible grain and color noise. Commercial photo editors that remove
 this noise can be expensive and are often not available for Linux.
 
-Photo Noise Cleaner is a free, open-source Python desktop GUI for batch-denoising
-JPEG photos on Linux. The denoising implementation and models come from the upstream
+Photo Noise Cleaner is a free, open-source desktop GUI for batch-denoising JPEG
+photos on Linux and Windows. The denoising implementation and models come from
+the upstream
 [nind-denoise](https://github.com/trougnouf/nind-denoise) project, included as
 the `nind-denoise/` Git submodule. This repository contains the GUI, its
 worker, GUI-specific integration, and tests; it does not fork the upstream
@@ -56,13 +57,18 @@ committed to the upstream submodule.
 
 ## Requirements
 
-- Python and pip, with the dependencies in `requirements.txt`. These include
-  the dependencies listed in the upstream [README](nind-denoise/README.md)
-  and the GUI's dependencies.
-- ExifTool (`exiftool`) installed separately and available on `PATH`.
+- **Windows:** Download and run the `PhotoNoiseCleaner-VERSION-Setup.exe`
+  installer from the [GitHub Releases](https://github.com/tobias-klein/photo_noise_cleaner/releases).
+  It includes the application runtime, dependencies, model, and ExifTool.
+  Windows builds target 64-bit Windows 10 and 11. The installer currently uses
+  CPU-only PyTorch; Windows CUDA acceleration is not included.
+- **Linux from source:** Install Python and pip dependencies from
+  `requirements.txt`, plus ExifTool (`exiftool`) on `PATH`. The Python
+  dependencies include those listed in the upstream [README](nind-denoise/README.md)
+  and those needed by the GUI.
 
 For GPU acceleration, see the [PyTorch installation instructions](https://pytorch.org/get-started/locally/)
-for a build appropriate for your system.
+for a CUDA-enabled build compatible with your system. CPU inference is also supported.
 
 ## Flatpak on Linux
 

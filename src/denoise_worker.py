@@ -8,7 +8,8 @@ from pathlib import Path
 
 from flatpak_runtime import FLATPAK_ID, prepare_worker_cuda
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+                else Path(__file__).resolve().parents[1])
 NIND_DENOISE_SRC = PROJECT_ROOT / "nind-denoise" / "src"
 sys.path.insert(0, str(NIND_DENOISE_SRC))
 sys.path.insert(0, str(NIND_DENOISE_SRC / "nind_denoise"))

@@ -1,4 +1,5 @@
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -23,6 +24,10 @@ class CudaInstallerTests(unittest.TestCase):
         self.tag = "v1.2.3"
         self.name = f"PhotoNoiseCleaner-{self.tag}-CUDA-x86_64.flatpak"
         self.url = "https://github.com/tobias-klein/photo_noise_cleaner/releases/download/v1.2.3/"
+
+    def test_import_does_not_require_unix_pty_module(self):
+        with mock.patch.dict(sys.modules, {"pty": None}):
+            importlib.reload(cuda)
 
     def item(self, name, size=1, **overrides):
         return dict({"name": name, "size": size, "state": "uploaded",

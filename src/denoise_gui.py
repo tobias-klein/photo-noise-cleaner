@@ -30,8 +30,10 @@ import cuda_installer
 from flatpak_runtime import configure_worker_environment
 
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+APP_ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+           else Path(__file__).resolve().parent.parent)
+SCRIPT_DIR = APP_ROOT if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+REPO_ROOT = APP_ROOT
 NIND_DENOISE_ROOT = REPO_ROOT / "nind-denoise"
 MODEL = (
     NIND_DENOISE_ROOT
@@ -129,13 +131,16 @@ class DenoiseWorker:
     def run(self, source, destination, report):
         self.cancellation.check()
         if self.process is None:
-            command = [
-                sys.executable, "-u", str(SCRIPT_DIR / "denoise_worker.py"),
+            worker_args = [
                 "--network", "UNet", "--model_path", str(MODEL),
                 "--device", "0", "--exif_method", "noexif",
             ]
+            command = ([sys.executable, "--worker", *worker_args]
+                       if getattr(sys, "frozen", False)
+                       else [sys.executable, "-u", str(SCRIPT_DIR / "denoise_worker.py"), *worker_args])
             env = os.environ.copy()
             env["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
+            env["PYTHONUTF8"] = "1"
             python_paths = [
                 NIND_DENOISE_ROOT / "src/nind_denoise",
                 NIND_DENOISE_ROOT / "src",
@@ -164,7 +169,7 @@ class DenoiseWorker:
             self.process = Popen(
                 command, cwd=NIND_DENOISE_ROOT / "src/nind_denoise", env=env, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, errors="replace", bufsize=1,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
             )
             self.cancellation.register(self.process)
         process = self.process
@@ -254,9 +259,12 @@ def prepare_input(source, destination):
 
 
 def run_exiftool(*arguments):
+    executable = exiftool_executable()
+    if executable is None:
+        raise RuntimeError("ExifTool is required to copy image metadata; install it and try again.")
     try:
         result = subprocess.run(
-            ["exiftool", *map(str, arguments)], capture_output=True, text=True, check=True
+            [executable, *map(str, arguments)], capture_output=True, text=True, check=True
         )
     except FileNotFoundError as exc:
         raise RuntimeError("ExifTool is required to copy image metadata; install it and try again.") from exc
@@ -265,6 +273,14 @@ def run_exiftool(*arguments):
     if result.stderr.strip():
         logging.warning("ExifTool: %s", result.stderr.strip())
     return result.stdout
+
+
+def exiftool_executable():
+    executable = shutil.which("exiftool")
+    if executable:
+        return executable
+    bundled = APP_ROOT / "exiftool.exe"
+    return str(bundled) if bundled.is_file() else None
 
 
 def copy_metadata(source, destination, size, orientation_applied):
@@ -312,7 +328,7 @@ def prepare_job(source, destination, overwrite, cancellation):
         raise FileNotFoundError(f"Bundled model not found: {MODEL}")
     if not source.is_file():
         raise FileNotFoundError(f"Input image not found: {source}")
-    if not shutil.which("exiftool"):
+    if exiftool_executable() is None:
         raise RuntimeError("ExifTool is required to copy image metadata; install it and try again.")
     temp = tempfile.TemporaryDirectory(prefix=".nind-denoise-", dir=destination.parent)
     try:

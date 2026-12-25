@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import pty
 import re
 import select
 import subprocess
@@ -363,6 +362,8 @@ def run_install(bundle, target, cancel):
 
 
 def _run_interactive_install(command, cancel):
+    import pty
+
     _check_cancel(cancel)
     master, slave = pty.openpty()
     process = None

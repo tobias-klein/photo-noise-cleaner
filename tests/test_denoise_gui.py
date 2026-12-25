@@ -105,6 +105,23 @@ class DenoiseGuiTests(unittest.TestCase):
             FakeProcess.last_instance.command.index("--device") + 1
         ], "0")
 
+    def test_frozen_windows_worker_uses_application_executable(self):
+        events = []
+        with mock.patch.object(denoise_gui.sys, "frozen", True, create=True), \
+             mock.patch.object(denoise_gui, "Popen", FakeProcess):
+            worker = denoise_gui.DenoiseWorker(denoise_gui.Cancellation())
+            worker.run(self.source, self.root / "output.tif", lambda *event: events.append(event))
+        command = FakeProcess.last_instance.command
+        self.assertEqual(command[:2], [sys.executable, "--worker"])
+        self.assertIn("--model_path", command)
+
+    def test_bundled_exiftool_is_used_when_not_on_path(self):
+        bundled = self.root / "exiftool.exe"
+        bundled.touch()
+        with mock.patch.object(denoise_gui, "APP_ROOT", self.root), \
+             mock.patch.object(denoise_gui.shutil, "which", return_value=None):
+            self.assertEqual(denoise_gui.exiftool_executable(), str(bundled))
+
     def test_batch_worker_is_started_once_for_multiple_images(self):
         second = self.root / "second.jpg"
         Image.new("RGB", (30, 20), "green").save(second)

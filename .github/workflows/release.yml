@@ -1,4 +1,4 @@
-name: Release Flatpak
+name: Release Linux and Windows
 
 on:
   release:
@@ -8,6 +8,70 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Check out release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Apply the inference API patch
+        run: git -C nind-denoise apply ../patches/denoise-image-gui-api.patch
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-windows.txt pyinstaller
+      - name: Build Windows application
+        run: pyinstaller --noconfirm installer/windows/PhotoNoiseCleaner.spec
+      - name: Stage application and ExifTool
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "photo-noise-windows"
+          New-Item -ItemType Directory -Force `
+            "$stage\PhotoNoiseCleaner", "$stage\nind-denoise", "$stage\exiftool" | Out-Null
+          Copy-Item "dist\PhotoNoiseCleaner\*" "$stage\PhotoNoiseCleaner" -Recurse -Force
+          Copy-Item "nind-denoise\src" "$stage\nind-denoise\src" -Recurse -Force
+          Copy-Item "nind-denoise\models\nind_denoise" "$stage\nind-denoise\models" -Recurse -Force
+          $archive = Join-Path $env:RUNNER_TEMP "exiftool.zip"
+          Invoke-WebRequest `
+            "https://exiftool.org/exiftool-13.68_64.zip" -OutFile $archive
+          Expand-Archive $archive "$stage\exiftool\unpacked"
+          $exiftool = Get-ChildItem "$stage\exiftool\unpacked" -Filter "exiftool(-k).exe" -Recurse |
+            Select-Object -First 1
+          if (-not $exiftool) { throw "ExifTool executable was not found in the downloaded archive." }
+          Copy-Item $exiftool.FullName "$stage\exiftool\exiftool.exe"
+          Copy-Item (Join-Path $exiftool.DirectoryName "exiftool_files") "$stage\exiftool\exiftool_files" `
+            -Recurse -Force
+          Remove-Item "$stage\exiftool\unpacked" -Recurse -Force
+          New-Item -ItemType Directory -Force "installer\windows\stage" | Out-Null
+          Copy-Item "$stage\*" "installer\windows\stage" -Recurse -Force
+      - name: Smoke-test packaged application
+        run: installer\windows\stage\PhotoNoiseCleaner\PhotoNoiseCleaner.exe --self-test
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          choco install innosetup --no-progress -y
+          $version = $env:RELEASE_TAG.TrimStart("v")
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $output = Join-Path (Resolve-Path installer\windows).Path "dist"
+          New-Item -ItemType Directory -Force $output | Out-Null
+          & $compiler "/O$output" "/DAppVersion=$version" installer\windows\PhotoNoiseCleaner.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Attach Windows installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$env:RELEASE_TAG" "installer/windows/dist/PhotoNoiseCleaner-$($env:RELEASE_TAG.TrimStart('v'))-Setup.exe"
+
   flatpak:
     runs-on: ${{ vars.FLATPAK_RELEASE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 360
